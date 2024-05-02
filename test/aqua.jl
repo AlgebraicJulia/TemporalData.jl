@@ -1,3 +1,3 @@
-using Aqua, AlgebraicTemplate 
+using Aqua, TemporalData 
 
-Aqua.test_all(AlgebraicTemplate, ambiguities=false,)
+Aqua.test_all(TemporalData, ambiguities=false,)

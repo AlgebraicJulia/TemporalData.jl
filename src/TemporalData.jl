@@ -1,6 +1,6 @@
 """ Some description of ths package
 """
-module AlgebraicTemplate
+module TemporalData
 
 export hello
 
@@ -13,3 +13,5 @@ Returns the string "Hello, <name>!" where `<name>` is replaced with the provided
 hello(name::String) = string("Hello, ", name, "!")
 
 end
+
+

@@ -1,7 +1,7 @@
-# AlgebraicTemplate.jl
+# TemporalData.jl
 
 ```@meta
-CurrentModule = AlgebraicTemplate
+CurrentModule = TemporalData
 ```
 
-`AlgebraicTemplate.jl` is a Julia library for...
+`TemporalData.jl` is a Julia library for...

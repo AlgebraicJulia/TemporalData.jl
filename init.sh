@@ -1,7 +1,7 @@
 #!/bin/bash
 
-DEFAULT_REPO='AlgebraicTemplate'
-DEFAULT_UUID='b66562e1-fa90-4e8b-9505-c909188fab76' 
+DEFAULT_REPO='TemporalData'
+DEFAULT_UUID='84fe73f6-cdc2-4065-8a36-f75f2c32d391' 
 
 usage="This script is for initializing the template with the new repository name and UUID. Please provide the new repository name and UUID in that order. The repository name cannot be 'Test.'\n
 Example:\n
