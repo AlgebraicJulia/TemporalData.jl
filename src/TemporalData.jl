@@ -2,15 +2,16 @@
 """
 module TemporalData
 
-export hello
-
+# AlgebraicJulia dependencies
 using Catlab
 
-""" hello(name::String)
+# Other dependencies
+using Reexport
+using MLStyle
 
-Returns the string "Hello, <name>!" where `<name>` is replaced with the provided parameter
-"""
-hello(name::String) = string("Hello, ", name, "!")
+include("Intervals.jl")
+
+@reexport using .Intervals
 
 end
 
