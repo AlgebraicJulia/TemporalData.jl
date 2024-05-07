@@ -1,4 +1,4 @@
-""" Some description of ths package
+""" Some description of this package
 """
 module TemporalData
 
