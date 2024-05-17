@@ -6,6 +6,14 @@ _a3 = Interval(2,4)
 _a4 = Interval(6,10)
 _a5 = Interval(3,3)
 
+a22 = Interval(2)
+a12 = Interval(1,2)
+a23 = Interval(2,3)
+f = StrictIntervalEmbedding(a22, a12)
+g = StrictIntervalEmbedding(a22, a23)
+S = Span(f, g)
+c = Interval(1, 5)
+
 @testset "Interval Arithmetic" begin
 
 @test embed(0) + _a1 == _a1
