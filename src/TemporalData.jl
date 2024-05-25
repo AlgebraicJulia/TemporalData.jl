@@ -9,10 +9,7 @@ using Catlab
 using Reexport
 using MLStyle
 
-include("timecategory/TimeCategory.jl")
-
-@reexport using .TimeCategory
+include("timecategory/IntervalSite/IntervalSite.jl")
 
 end
-
 
