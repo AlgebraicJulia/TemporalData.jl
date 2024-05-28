@@ -1,4 +1,4 @@
-export StrictIntervalCat, WeakIntervalCat, StrictIntervalEmbedding, SIE, WeakIntervalEmbedding, WeakIntervalHomset, embed, compose, dom, codom, ob, homs, apex, legs, limit, colimit, (→) 
+export StrictIntervalCat, WeakIntervalCat, StrictIntervalEmbedding, SIE, WeakIntervalEmbedding, WeakIntervalHomset, embed, compose, dom, codom, ob, homs, apex, legs, limit, colimit, (→), trivial_cut 
 
 import Base: (≤), (≥), (⊆), (⊇)
 

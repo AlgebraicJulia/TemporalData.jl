@@ -1,6 +1,6 @@
 # module IntervalSite
 
-export AbstractSite, Site, Cover, covers, category, ob, homs, JohnstoneCoverage, JohnstoneCover, JohnstoneDiscSite, JohnstoneContSite, AbstractCover, PartitionCover, site, refine, apex, cuts, limit, (→)
+export AbstractSite, Site, Cover, covers, category, ob, homs, DiscreteTime, ContinuousTime, JohnstoneCoverage, JohnstoneCover, AbstractCover, PartitionCover, site, refine, apex, cuts, limit, (→)
 
 using Catlab
 import Catlab: functor
@@ -66,7 +66,11 @@ struct Cover{S} <: AbstractCover{S}
     #
     new{S}(cospan)
   end
+  function Cover(::S, objects::AbstractVector) where S
+    new{S}(Cospan(objects...))
+  end
 end
+# TODO what is a trivial cover in a site?
 
 # accessors
 apex(U::Cover{S}) where S = apex(U.cospan)
@@ -106,8 +110,8 @@ function isrefinementof(V::AbstractCover{S}, U::AbstractCover{S}) where S end
 struct JohnstoneCoverage{C} <: Site{C} end
 
 # define the site. In this case, we define two.
-const JohnstoneDiscSite = JohnstoneCoverage{StrictIntervalCat{Int64}}
-const JohnstoneContSite = JohnstoneCoverage{StrictIntervalCat{Float64}}
+const DiscreteTime = JohnstoneCoverage{StrictIntervalCat{Int64}}
+const ContinuousTime = JohnstoneCoverage{StrictIntervalCat{Float64}}
 
 # display method
 Base.show(io::IO, U::Cover{S}) where {C,S<:JohnstoneCoverage{C}} = print(io, "JohnstoneCover($(C()), $(apex(U)), $(legs(U)))")
@@ -119,6 +123,8 @@ covers(U::Cover{S}) where {C, S<:JohnstoneCoverage{C}} = apex(U) ⊆ coproduct(f
 If p ∈ i, then we return the two intervals which cover it
 """
 cut(i::Interval{T}, p::T) where T = p ∈ i ? ObjectPair(Interval(bot(i), p), Interval(p, top(i))) : error("Need exception type")
+
+trivial_cut(i::Interval{T}) where T = cut(i, bot(i))
 
 # REFINEMENT
 ############
@@ -138,10 +144,13 @@ Refines a Cover over U along a morphism g: V → U by a component-wise pullback 
 function refine(U::Cover{S}, g::Hom) where {Hom,C,S<:JohnstoneCoverage{C}}
   # f isa homs(S) || throw(ExceptionHomNotInSite{Hom, S}(f, S))
   codom(g) == apex(U) || throw(ExceptionCodomApex{Hom, S}(S, g, U))
-  out = map(legs(U)) do f
-    SIE(pullback(f, g), dom(g))
+ 
+  # TODO this breaks generality by assuming discrete time, SIE morphism
+  out = SIE.(convert(Vector{Interval{Int}}, filter(!isnothing, pullback.(legs(U), Ref(g)))), Ref(dom(g)))
+  @match out begin
+    [x] && if length(out) == 1 end => Cover(S(), SIE.(trivial_cut(dom(x)), Ref(dom(g))))
+    _ => Cover(S(), out)
   end
-  Cover(S(), Cospan(out...))
 end
 
 """ refine(U::Cover{S}, V::Cover{S}) where {C,S<:JohnstoneCoverage{C}}
