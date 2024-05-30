@@ -1,10 +1,12 @@
-# module Narratives
+module Narratives
 
-# defines the category of intervals and its site 
+using Reexport
+
 include("IntervalSite/IntervalSite.jl")
-# defines sheaves on sites
-include("SheafSite.jl")
+# include("SheafSite.jl")
+
+@reexport using .IntervalSite
 
 abstract type Narrative end
 
-#end
+end
