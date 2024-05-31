@@ -1,6 +1,6 @@
 module IntervalSite
 
-export @site, Cover, covers, category, ob, hom, DiscreteTime, ContinuousTime, JohnstoneCoverage, JohnstoneCover, AbstractCover, PartitionCover, site, refine, apex, cuts, limit, (→)
+export @site, issite, category, Cover, covers, ob, hom, DiscreteTime, ContinuousTime, JohnstoneCoverage, JohnstoneCover, AbstractCover, PartitionCover, site, refine, apex, cuts, limit, (→)
 
 using Catlab
 import Catlab: functor
@@ -10,6 +10,7 @@ import Catlab.CategoricalAlgebra: legs, apex, feet, colimit, limit
 
 using MLStyle
 using MLStyle.Modules.AST
+using MLStyle.Modules.Cond
 using Reexport
 import Base: (≤)
 
@@ -17,25 +18,44 @@ include("IntervalCategory.jl")
 
 @reexport using .IntervalCategory
 
+
+issite(::C) where {C<:Cat} = false
+
 abstract type AbstractCover{S} end
 
-"""
-Mathematically, a site is a category equipped with a coverage. In practice, since we already working in a category, defining a site is essentially the act of defining a coverage.
-
-In order to implement a site, you need to...
-"""
-
-function site_impl(head, body)
-  #
-  (site, cat, params...) = @matchast head quote
-    ::Symbol => head
-    $S <: $C{$T} => (S, C, T)
-    $S <: $C => (S, C)
-    _ => error("ARRR!!")
+function is_type_parameterized(cat)
+  @match cat begin
+    ::UnionAll => !isnothing(cat.var)
+    ::DataType => !isempty(cat.parameters)
+    _ => false
   end
-  category = getfield(@__MODULE__, cat){getfield.(Ref(@__MODULE__), params)...}
+end
+
+function getcategory(cat::Symbol, params::AbstractArray, __module__=@__MODULE__)
+  if isdefined(__module__, cat)
+    category = getfield(__module__, cat)
+    is_type_parameterized(category) ? category{getfield.(Ref(__module__), params)...} : category
+  else
+    cat
+  end
+end
+
+function site_impl(head, body, __module__)
+  # parse head
+  (site, (cat, params)) = @matchast head quote
+    $S <: $C{$(T...)} => (S, (C, T))
+    $S <: $C => (S, (C, []))
+    $S => (S, (nothing, []))
+  end
+
+  # does site exist?
+  (category, is_create) = @cond begin
+    isdefined(__module__, site) => (getcategory(site, params,  __module__), false);
+    isdefined(__module__, cat) => (getcategory(cat, params, __module__), true);
+  end
   Ob, Hom = ob(category), hom(category)
-  #
+  
+  # substitute instances of Ob, Hom, Cov, and S in the block
   substitute = @λ begin
     s :: Symbol -> @match s begin
       :Ob => Ob
@@ -52,19 +72,63 @@ function site_impl(head, body)
     a -> a
   end
   defs = substitute(body)
-  #
-  return quote
-    struct $site <: $category end
-    issite(::$(site)) = true
-    category(::$(site)) = $category
-    # 
-    $defs
+
+  # construct result block 
+  result = quote end
+  if is_create
+    push!(result.args, quote
+      struct $site <: $category end
+      issite(::$(site)) = true
+      category(::$(site)) = $category
+    end)
   end
+  push!(result.args, quote $defs end)
+  #
+  return result
 end
 
+"""    @site
+
+Mathematically, a site is a category equipped with a coverage. In practice, since we already working in a category, defining a site is essentially the act of defining a coverage. For our purposes, rather than define a coverage function explicitly, we leave its existence implicit.
+
+To implement a site, you need to define 
+    
+  1) `cover`, a constructor for `Cover` which dispatches over the site
+  2) `refine`, a function which satisfies the refinement axiom.
+  3) `iscovering`. a predicate which verifies that the cover satisfies the conditions of the cover.
+
+A site over a category can be instantiated this way:
+```
+    @site MySite <: MyCategory
+```
+however at any time you may define functions for MySite by defining them in the @site block, like so:
+```
+    @site MySite begin
+      cover(U::Cov) = ...
+      refine(U::Cov, f::Hom) = ...
+    end
+```
+@site will perform the following code substitutions
+```
+    Ob => object type of MyCat
+    Hom => morphism type of MyCat
+    Cov => Cover{MySite}
+    S => MySite
+```
+as well as yield
+```
+    issite(::MySite) = true
+    category(::MySite) = MyCategory
+```
+"""
 macro site(head, body)
-  site_impl(head, body) |> esc
+  site_impl(head, body, __module__) |> esc
 end
+
+macro site(head)
+  site_impl(head, quote end, __module__) |> esc
+end
+  
 
 # error handling
 struct ExceptionObjectCategoryTypeMismatch <: Exception
@@ -163,12 +227,6 @@ covers(U::PartitionCover{S,T,E}) where {E,T,S} = minimum(cuts(U)) ≤ bot(apex(U
 function isrefinementof(V::A, U::A) where {E,T,S,A<:PartitionCover{S,T,E}}
   (V → U) && (cuts(U) == cuts(V)) || !any(cut -> bot(apex(V)) < cut < top(apex(V)), cuts(U))
 end
-
-
-# JOHNSTONE COVERAGE
-####################
-
-
 
 ## REFINEMENT ON JOHNSTONE SITE
 ###############################

@@ -15,3 +15,11 @@ end
   refine(U::Cov, f::Hom) = Hom.(pullback.(legs(U), Ref(f)), Ref(dom(f)))
 end
 
+@sheaf (DiscreteTime(), MyFunctor()) begin
+  function restrict(s::Section, f::Hom)
+    Section(sheaf(s), dom(f), do_hom_map(functor(s), f)(value(s)))
+  end
+  function extend(U::Cover, ss::Vector{Section})
+    
+  end
+end

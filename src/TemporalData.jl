@@ -9,9 +9,9 @@ using Catlab
 using Reexport
 using MLStyle
 
-include("timecategory/Narratives.jl")
+include("timecategory/IntervalSite.jl")
 
-@reexport using .Narratives
+@reexport using .IntervalSite
 
 end
 
