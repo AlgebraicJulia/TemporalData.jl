@@ -1,4 +1,6 @@
-export StrictIntervalCat, WeakIntervalCat, StrictIntervalEmbedding, SIE, WeakIntervalEmbedding, WeakIntervalHomset, embed, compose, dom, codom, ob, homs, apex, legs, limit, colimit, (→), trivial_cut 
+module IntervalCategory
+
+export StrictIntervalCat, WeakIntervalCat, StrictIntervalEmbedding, SIE, WeakIntervalEmbedding, WeakIntervalHomset, embed, compose, dom, codom, ob, hom, apex, legs, limit, colimit, (→), trivial_cut, category 
 
 import Base: (≤), (≥), (⊆), (⊇)
 
@@ -8,13 +10,19 @@ import Catlab.CategoricalAlgebra.Categories: CatSize
 import Catlab.Theories: dom, codom, id, ob, hom
 import Catlab.CategoricalAlgebra: legs, apex, colimit, limit
 
+using Reexport
+
+include("IntervalObjects.jl")
+
+@reexport using .IntervalObjects
+
 abstract type IntervalEmbedding end
 
 # TODO jpf needs to export this i think
 abstract type SmallCatSize <: CatSize end
 
 """ The category of intervals and their embeddings """
-struct IntervalCat <: Category{Interval, IntervalEmbedding, SmallCatSize} end
+abstract type IntervalCat <: Category{Interval, IntervalEmbedding, SmallCatSize} end
 
 ## WEAK INTERVAL EMBEDDINGS
 ###########################
@@ -46,7 +54,7 @@ struct WeakIntervalEmbedding <: IntervalEmbedding
 end
 
 """ The category of intervals and their "weak" embeddings (a ↪ b if length(b) ≥ length(a)) """
-struct WeakIntervalCat{T} <: Category{Interval, WeakIntervalEmbedding, SmallCatSize} where {T<:Number} end
+abstract type WeakIntervalCat{T} <: Category{Interval, WeakIntervalEmbedding, SmallCatSize} where {T<:Number} end
 
 """
 Distinguished from the category of intervals and their strict embeddings, we implement the category of Intervals (which we call "loose interval embeddings") as defined by Schultz, Spivak, and Vasilakopoulou in "Dynamical systems and sheaves."
@@ -62,7 +70,7 @@ end
 
 # accessors
 ob(::WeakIntervalCat{T}) where T = Interval{T}
-homs(::WeakIntervalCat{T}) where T = WeakIntervalEmbedding{T}
+hom(::WeakIntervalCat{T}) where T = WeakIntervalEmbedding{T}
 
 # since the hom-set between two intervals is itself an interval, it is also internal
 struct WeakIntervalHomset
@@ -84,7 +92,7 @@ end
 
 Base.showerror(io::IO, e::ExceptionStrictIntervalEmbedding) = print(io, "The domain ", e.dom, " is not within the codomain ", e.codom)
 
-struct StrictIntervalEmbedding{T <: Number} <: IntervalEmbedding
+struct StrictIntervalEmbedding{T<:Number} <: IntervalEmbedding
   dom::Interval{T}
   codom::Interval{T}
   # nontrivial case
@@ -111,7 +119,7 @@ Base.show(io::IO, f::StrictIntervalEmbedding{T}) where T = print(io, "$(dom(f)) 
 (→)(i::Interval{T}, j::Interval{T}) where T = i ⊆ j
 
 """ The category of intervals and their strict embeddings (inclusions). """
-struct StrictIntervalCat{T} <: Category{Interval, StrictIntervalEmbedding, SmallCatSize} where T end
+abstract type StrictIntervalCat{T} <: Category{Interval, StrictIntervalEmbedding, SmallCatSize} where T end
 
 """ The instantiation of the category of strict embeddings
 """
@@ -126,7 +134,7 @@ end
 
 # accessors
 ob(::Union{C, Type{C}}) where {T, C<:StrictIntervalCat{T}} = Interval{T}
-homs(::Union{C, Type{C}}) where {T, C<:StrictIntervalCat{T}} = StrictIntervalEmbedding{T}
+hom(::Union{C, Type{C}}) where {T, C<:StrictIntervalCat{T}} = StrictIntervalEmbedding{T}
 
 # categorical algebra
 
@@ -149,6 +157,14 @@ colimit(i::Interval{T}, j::Interval{T}) where T = colimit(ObjectPair{Interval{T}
 """
 colimit(d::Multispan{Interval{T}, StrictIntervalEmbedding{T}}) where T = ∪(getfield.(d.legs.data, :codom)...)
 colimit(fs::AbstractVector{StrictIntervalEmbedding{T}}) where T = colimit(Multispan(fs))
+
+"""   cut(i::Interval{T}, p::T)::Vector{Interval} where {T<:Number} :: ObjectPair(Interval, Interval)
+
+If p ∈ i, then we return the two intervals which cover it
+"""
+cut(i::Interval{T}, p::T) where T = p ∈ i ? ObjectPair(Interval(bot(i), p), Interval(p, top(i))) : error("Need exception type")
+
+trivial_cut(i::Interval{T}) where T = cut(i, bot(i))
 
 """ 
 Given two vectors of Strict Interval Embeddings, check that the first is contained in the second. Since StrictIntervalCat is posetal, we just need to check this relation on the apex 
@@ -194,4 +210,6 @@ function is_bordering(coverfam::Multicospan{Interval, StrictIntervalEmbedding})
   any(Base.Iterators.partition(coverfam.data, 2, 1)) do i
     bordering(i...)
   end
+end
+
 end

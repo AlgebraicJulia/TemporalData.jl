@@ -6,6 +6,10 @@ import Catlab.CategoricalAlgebra: legs, apex, feet, colimit, limit
 
 import Base: ∈
 
+function sheaf_impl(head, body)
+  
+end
+
 # The Sheaf knows about the Functor, and the functor knows about the Category.
 equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
 

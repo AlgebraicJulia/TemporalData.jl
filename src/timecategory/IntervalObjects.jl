@@ -1,3 +1,5 @@
+module IntervalObjects
+
 # """
 # The category of intervals is the twisted arrow category of a poset. We explicitly implement closed intervals.
 # """
@@ -74,8 +76,8 @@ isdiagonal(i::Interval) = bot(i) == top(i)
 Applies right-addition by a number λ to the components of the interval, i.e., translation.
 
 """
-τ(i::Interval, λ::Number) = embed(λ) + i
-τ(λ::Number, i::Interval) = i + embed(λ)
+τ(i::Interval, λ::Number) = Interval(λ) + i
+τ(λ::Number, i::Interval) = i + Interval(λ)
 
 istouching(i::Interval, j::Interval) = top(i) == bot(j)
 
@@ -136,3 +138,4 @@ lowertriangular(n::Int) = [Interval(i,i+k) for i∈1:n, k∈1:(n-1) if i+k≤n]
 downset(x::Interval{Int}) = [Interval(i,i+j) for i∈bot(x):top(x), j∈0:(top(x)-bot(x)) if i+j≤top(x)]
 downset(x::Interval{Float64}) = Interval(SIE(bot(x), top(x))) 
 
+end
