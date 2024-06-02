@@ -54,6 +54,7 @@ function site_impl(head, body, __module__)
     isdefined(__module__, cat) => (getcategory(cat, params, __module__), true);
   end
   Ob, Hom = ob(category), hom(category)
+  # TODO may phase out is_create flag
   
   # substitute instances of Ob, Hom, Cov, and S in the block
   substitute = @λ begin
@@ -75,7 +76,7 @@ function site_impl(head, body, __module__)
 
   # construct result block 
   result = quote end
-  if is_create
+  if category isa Symbol
     push!(result.args, quote
       struct $site <: $category end
       issite(::$(site)) = true
