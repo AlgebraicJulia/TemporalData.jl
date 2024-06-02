@@ -7,7 +7,7 @@ import Catlab.CategoricalAlgebra: legs, apex, feet, colimit, limit
 import Base: ∈
 
 function sheaf_impl(head, body)
-  
+ 
 end
 
 # The Sheaf knows about the Functor, and the functor knows about the Category.
@@ -58,6 +58,20 @@ codom(X::Sheaf) = codom(functor(X))
 # display
 Base.show(io::IO, sheaf::Sheaf{S,F}) where {S,F} =
 print(io, "$(typeof(functor(sheaf)).name.name): $(site(sheaf)) → $(codom(functor(sheaf)).name.name)")
+
+struct FConstant <: Functor{C<:Cat, D<:Cat} end
+dom(::FConstant) = C
+codom(::FConstant) = D
+do_ob_map(::FConstant, x) = x
+do_hom_map(::FConstant, f) = id(x)
+
+struct ConstantSheaf{S,F<:Functor} <: AbstractSheaf
+  site::S,
+  functor::F
+  struct ConstantSheaf(site, F::Functor)
+      
+  end
+end
 
 struct Cosheaf{S<:AbstractSite, F<:Functor} <: AbstractSheaf
   site::S
