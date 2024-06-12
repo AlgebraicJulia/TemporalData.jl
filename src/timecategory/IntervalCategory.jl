@@ -136,6 +136,15 @@ end
 ob(::Union{C, Type{C}}) where {T, C<:StrictIntervalCat{T}} = Interval{T}
 hom(::Union{C, Type{C}}) where {T, C<:StrictIntervalCat{T}} = StrictIntervalEmbedding{T}
 
+
+"""   cut(i::Interval{T}, p::T)::Vector{Interval} where {T<:Number}
+
+If p ∈ i, then we return the two intervals which cover it
+"""
+cut(i::Interval{T}, p::T) where T = p ∈ i ? ObjectPair(Interval(bot(i), p), Interval(p, top(i))) : error("Need exception type")
+
+trivial_cut(i::Interval{T}) where T = cut(i, bot(i))
+
 # categorical algebra
 
 """ Limit of two intervals is their meet, which is their intersection """

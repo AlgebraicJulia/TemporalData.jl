@@ -1,6 +1,6 @@
 module IntervalSite
 
-export @site, issite, category, Cover, covers, ob, hom, DiscreteTime, ContinuousTime, JohnstoneCoverage, JohnstoneCover, AbstractCover, PartitionCover, site, refine, apex, cuts, limit, (→)
+export @site, issite, category, Cover, covers, ob, hom, JohnstoneCoverage, JohnstoneCover, AbstractCover, PartitionCover, site, refine, apex, cuts, limit, (→)
 
 using Catlab
 import Catlab: functor
@@ -18,7 +18,7 @@ include("IntervalCategory.jl")
 
 @reexport using .IntervalCategory
 
-
+# all categories are by default not sites, i.e. they have no coverages
 issite(::C) where {C<:Cat} = false
 
 abstract type AbstractCover{S} end
@@ -49,12 +49,12 @@ function site_impl(head, body, __module__)
   end
 
   # does site exist?
-  (category, is_create) = @cond begin
-    isdefined(__module__, site) => (getcategory(site, params,  __module__), false);
-    isdefined(__module__, cat) => (getcategory(cat, params, __module__), true);
+  # TODO redundant check
+  category = @cond begin
+    isdefined(__module__, site) => getcategory(site, params,  __module__);
+    isdefined(__module__, cat) => getcategory(cat, params, __module__);
   end
   Ob, Hom = ob(category), hom(category)
-  # TODO may phase out is_create flag
   
   # substitute instances of Ob, Hom, Cov, and S in the block
   substitute = @λ begin
@@ -76,7 +76,7 @@ function site_impl(head, body, __module__)
 
   # construct result block 
   result = quote end
-  if category isa Symbol
+  if !isdefined(__module__, site)
     push!(result.args, quote
       struct $site <: $category end
       issite(::$(site)) = true
@@ -84,7 +84,6 @@ function site_impl(head, body, __module__)
     end)
   end
   push!(result.args, quote $defs end)
-  #
   return result
 end
 

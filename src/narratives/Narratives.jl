@@ -4,6 +4,10 @@ using Catlab
 
 using Reexport
 
+include("SheafSite.jl")
+
+@reexport using .SheafSite
+
 abstract type Narrative end
 
 struct CumulativeNarrative <: Narrative

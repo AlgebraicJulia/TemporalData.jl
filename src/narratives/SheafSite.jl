@@ -1,3 +1,7 @@
+module SheafSite
+
+export is_type_parameterized, getcategory, @functor
+
 using Catlab
 import Catlab: functor
 import Catlab.CategoricalAlgebra.Categories: CatSize
@@ -9,25 +13,51 @@ using MLStyle.Modules.AST
 
 import Base: ∈
 
-# @functor F: C => D begin
-function functor_impl(head, body, __module__) 
-  # parse head
-  (funct, dom, codom) = @match head begin
-    Expr(:call, :(=>), Expr(:call, :(:), F, Expr(:call, :×, C, D)), E) => (F, (C, D), E)
-    Expr(:call, :(=>), Expr(:call, :(:), F, C), D) => (F, C, D)
-    _ => error("Malformed expression")
+function is_type_parameterized(cat)
+  @match cat begin
+    ::UnionAll => !isnothing(cat.var)
+    ::DataType => !isempty(cat.parameters)
+    _ => false
   end
-  # TODO when can the functor be parameterized?
-  
-  # do terms exist?
-  maybename(x) = isdefined(__module__, x) ? getfield(__module__, x) : x
-  Dom = maybename.(dom)
-  Codom = maybename(codom)
-  Ob, Hom = ob(Dom), hom(Dom)
+end
 
+# duplicated
+function getcategory(cat::Symbol, params::AbstractArray, __module__=@__MODULE__)
+  if isdefined(__module__, cat)
+    category = getfield(__module__, cat)
+    is_type_parameterized(category) ? category{getfield.(Ref(__module__), params)...} : category
+  else
+    cat
+  end
+end
+
+# @functor F: C --> D begin
+function functor_impl(head, body, __module__) 
+
+  # parse head 
+  _f = @λ begin
+    s :: Symbol -> @match s begin
+      :Ob => :ob
+      :Hom => :hom
+      :Set => SetOb(ob(getcategory(a, [], __module__)))
+      a => getcategory(a, [], __module__)
+    end
+    e :: Expr -> @matchast e quote
+      $F : $C --> $D => (F, _f(C), _f(D))
+      $C{$(T...)} => getcategory(C, T, __module__)
+      _ => error("Malformed expression!")
+    end
+    a -> a
+  end
+  (funct, Dom, Codom) = _f(head) 
+  Dom isa Symbol && error("$Dom is not defined")
+  Codom isa Symbol && error("$Codom is not defined")
+  # TODO this is not ideal error handling
+  
+  Ob, Hom = ob(Dom), hom(Dom)
   # does functor exist?
   functor = maybename(funct)
-
+  
   # substitute instances of Ob, Hom, Cov, and S in the block
   substitute = @λ begin
     s :: Symbol -> @match s begin
@@ -46,15 +76,15 @@ function functor_impl(head, body, __module__)
     a -> a
   end
   defs = substitute(body)
+  
   # TODO might need an @idiom macro
-
   # construct result block
   result = quote end
   if functor isa Symbol
     push!(result.args, quote
-      struct $functor <: Functor{category...} end
-      dom(::$(functor)) = category
-      codom(::$(functor)) = dategory
+      struct $functor <: Functor{$Dom, $Codom} end
+      dom(::$(functor)) = $Dom
+      codom(::$(functor)) = $Codom
     end)
   end
   push!(result.args, quote $defs end)
@@ -62,7 +92,11 @@ function functor_impl(head, body, __module__)
   return result
 end
 
-# Hom(_, C)
+macro functor(head, body)
+  functor_impl(head, body, __module__) |> esc
+end
+
+# Hdom(_, C)
 # A bifunctor is a functor with two domains.
 abstract type Bifunctor{Dom1<:Cat,Dom2<:Cat,Codom<:Cat} <: Functor{Dom1,Codom} end
 
@@ -73,23 +107,23 @@ struct Hom{Dom,Set} <: Bifunctor{Dom,Dom,Set}
 end
 
 # The hom functor. We need to define a macro to define the set 
-@functor Hom : op(C) × C => Set begin
-  Hom(C, x) = Representable(C, x)
-  Hom(x, C) = Corepresentable(C, x)
-end
+# @functor Hom : op(C) × C => Set begin
+#   Hom(C, x) = Representable(C, x)
+#   Hom(x, C) = Corepresentable(C, x)
+# end
 # when Codom = Set, it becomes a C-Set
 
 # Representable
-@instance ThPresheaf{Ob,Hom,El} begin
-  dom(f::Hom) = Hom.dom
-  codom(f::Hom) = Hom.codom
-  id(x::Ob) = identity(x) # TODO check id
-  function compose(f::Hom, g::Hom)
-    Hom(dom(f), codom(g))
-  end
-  El(x::Ob) = Representable(::C, x)
-  coact(f::Hom, x::El(b)) = restrict(f, x)
-end
+# @instance ThPresheaf{Interval,Hom,El} begin
+#   dom(f::Hom) = Hom.dom
+#   codom(f::Hom) = Hom.codom
+#   id(x::Ob) = identity(x) # TODO check id
+#   function compose(f::Hom, g::Hom)
+#     Hom(dom(f), codom(g))
+#   end
+#   El(x::Ob) = Representable(::C, x)
+#   coact(f::Hom, x::El(b)) = restrict(f, x)
+# end
 
   # # functoriality = contravariant action
   # coact(f::Hom(A,B), x::El(B))::El(A) ⊣ [A::Ob, B::Ob]
@@ -110,7 +144,7 @@ function sheaf_impl(head, body, __module__)
 
   # does cat exist?
   !is_defined(__module__, cat) || error("$cat is not yet defined")
-  (category, is_site) = (λ -> (λ, issite(λ)))(getfield(__module__, cat))
+  category = getfield(__module__, cat)
 
   # does sheaf exist?
   sheaf = is_defined(__module__, sh) ? getfield(__module__, sh) : sh
@@ -148,13 +182,13 @@ function sheaf_impl(head, body, __module__)
 end
 
 # The Sheaf knows about the Functor, and the functor knows about the Category.
-equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
+# equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
 
 """ This must be implemented for every functor """
 iscontravariant(F::Functor) = false
 
 struct ExceptionFunctorSheafMismatch <: Exception
-  site::AbstractSite
+  site::Category
   functor::Functor
 end
 
@@ -172,8 +206,10 @@ end
 
 Base.showerror(io::IO, e::ExceptionFunctorContravariance) = print(io, "Functor $(e.functor) needs to be contravariant")
 
+abstract type AbstractSheaf end
+
 """ A sheaf is a Set-valued functor on a site """
-struct Sheaf{S<:AbstractSite, F<:Functor} <: AbstractSheaf
+struct Sheaf{S<:Category, F<:Functor} <: AbstractSheaf
   site::S
   functor::F
   function Sheaf(site::S, functor::F) where {S,F}
@@ -196,15 +232,15 @@ codom(X::Sheaf) = codom(functor(X))
 Base.show(io::IO, sheaf::Sheaf{S,F}) where {S,F} =
 print(io, "$(typeof(functor(sheaf)).name.name): $(site(sheaf)) → $(codom(functor(sheaf)).name.name)")
 
-struct Cosheaf{S<:AbstractSite, F<:Functor} <: AbstractSheaf
-  site::S
-  functor::F
-  function Cosheaf(site::S, functor::F) where {S,F}
-    category(site) == dom(functor) || throw(ExceptionFunctorSheafMismatch(site, functor))
-    iscontravariant(functor) == false || throw(ExceptionFunctorCovariant(functor))
-    new{S,F}(site, functor)
-  end
-end
+# struct Cosheaf{S<:AbstractSite, F<:Functor} <: AbstractSheaf
+#   site::S
+#   functor::F
+#   function Cosheaf(site::S, functor::F) where {S,F}
+#     category(site) == dom(functor) || throw(ExceptionFunctorSheafMismatch(site, functor))
+#     iscontravariant(functor) == false || throw(ExceptionFunctorCovariant(functor))
+#     new{S,F}(site, functor)
+#   end
+# end
 
 # SECTION
 #########
@@ -248,3 +284,5 @@ struct ExceptionObjectNotInSite{T,S} <: Exception
 end
 
 Base.show(io::IO, e::ExceptionObjectNotInSite) = print(io, "$(e.object) is not in $(e.site)")
+
+end
