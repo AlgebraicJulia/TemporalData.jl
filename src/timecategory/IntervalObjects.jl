@@ -56,7 +56,8 @@ range(i::Interval{Int}) = bot(i):top(i)
 # boundary of interval
 ∂(i::Interval) = (bot(i), top(i))
 
-lower(i::Interval) = isdiagonal(i) ? bot(i) : i
+lower(i::Interval) = isdiagonal(i) ? bot(i) : ∂(i)
+
 
 # geometry
 Base.length(i::Interval) = abs(top(i) - bot(i))

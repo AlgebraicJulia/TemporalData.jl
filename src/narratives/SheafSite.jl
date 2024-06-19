@@ -6,9 +6,7 @@ import Catlab.CategoricalAlgebra: legs, apex, feet, colimit, limit
 
 import Base: ∈
 
-function sheaf_impl(head, body)
- 
-end
+function sheaf_impl(head, body) end
 
 # The Sheaf knows about the Functor, and the functor knows about the Category.
 equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
@@ -16,8 +14,8 @@ equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} =
 """ This must be implemented for every functor """
 iscontravariant(F::Functor) = false
 
-struct ExceptionFunctorSheafMismatch <: Exception
-  site::AbstractSite
+struct ExceptionFunctorSheafMismatch{S<:Category{T where T}} <: Exception
+  site::S
   functor::Functor
 end
 
@@ -26,26 +24,36 @@ Base.showerror(io::IO, e::ExceptionFunctorSheafMismatch) = print(io, "Underlying
 struct ExceptionFunctorCovariance <: Exception
   functor::Functor
 end
-
 Base.showerror(io::IO, e::ExceptionFunctorCovariance) = print(io, "Functor $(e.functor) needs to be covariant")
 
 struct ExceptionFunctorContravariance <: Exception
   functor::Functor
 end
-
 Base.showerror(io::IO, e::ExceptionFunctorContravariance) = print(io, "Functor $(e.functor) needs to be contravariant")
 
+abstract type AbstractSheaf end
+
 """ A sheaf is a Set-valued functor on a site """
-struct Sheaf{S<:AbstractSite, F<:Functor} <: AbstractSheaf
+struct Sheaf{S<:Category{T where T}, F<:Functor} <: AbstractSheaf
   site::S
   functor::F
   function Sheaf(site::S, functor::F) where {S,F}
-    category(site) == dom(functor) || throw(ExceptionFunctorSheafMismatch(site, functor))
-    iscontravariant(functor) || throw(ExceptionFunctorContravariance(functor))
+    validateSite(site, functor)   
     new{S,F}(site, functor)
   end
+  # a set of spans consist of observables
+  # whose legs agree.
+end
+
+function validateSite(site::S, functor::F) where {S,F}
+  category(site) == dom(functor) || throw(ExceptionFunctorSheafMismatch(site, functor))
+  iscontravariant(functor) || throw(ExceptionFunctorContravariance(functor))
 end
 # XXX this is duplicated from jpf/sheaves, but this is defined over sites rather than categories
+
+# The site determines the category and the way the covers behave. If we have a
+# bunch of time-varying data, it means we already have a sheaf, the sections of
+# which are the data we have. 
 
 # accessors
 site(X::Sheaf) = X.site
@@ -59,40 +67,69 @@ codom(X::Sheaf) = codom(functor(X))
 Base.show(io::IO, sheaf::Sheaf{S,F}) where {S,F} =
 print(io, "$(typeof(functor(sheaf)).name.name): $(site(sheaf)) → $(codom(functor(sheaf)).name.name)")
 
-struct FConstant <: Functor{C<:Cat, D<:Cat} end
-dom(::FConstant) = C
-codom(::FConstant) = D
-do_ob_map(::FConstant, x) = x
-do_hom_map(::FConstant, f) = id(x)
-
-struct ConstantSheaf{S,F<:Functor} <: AbstractSheaf
-  site::S,
-  functor::F
-  struct ConstantSheaf(site, F::Functor)
-      
-  end
-end
-
-struct Cosheaf{S<:AbstractSite, F<:Functor} <: AbstractSheaf
+struct DataSheaf{K,V,S} <: AbstractSheaf
   site::S
-  functor::F
-  function Cosheaf(site::S, functor::F) where {S,F}
-    category(site) == dom(functor) || throw(ExceptionFunctorSheafMismatch(site, functor))
-    iscontravariant(functor) == false || throw(ExceptionFunctorCovariant(functor))
-    new{S,F}(site, functor)
+  data::Dict{K,V}
+  function DataSheaf(site::S, data::Dict{K,V}) where {K,V,S}
+    # check if S is a site
+    new{K,V,S}(site, data)
+  end
+  function DataSheaf(site::S, data::Vector{X}) where {X,S}
+    new{Int,X,S}(site, pairs(data))
   end
 end
+
+site(X::DataSheaf) = X.site
+data(X::DataSheaf) = X.data
+
+# struct FData <: Functor{C<:Cat,FinSets} end
+# dom(::FData) = C
+# codom(::FData) = FinSets
+# do_ob_map(::FData, x) = x
+# do_hom_map(::FData, f) = f
+
+# struct FConstant <: Functor{C<:Cat, D<:Cat} end
+# dom(::FConstant) = C
+# codom(::FConstant) = D
+# do_ob_map(::FConstant, x) = x
+# do_hom_map(::FConstant, f) = id(x)
+
+# struct ConstantSheaf{S,F<:Functor} <: AbstractSheaf
+#   site::S,
+#   functor::F
+#   struct ConstantSheaf(site, F::Functor) end
+# end
+
+# struct Cosheaf{S<:AbstractSite, F<:Functor} <: AbstractSheaf
+#   site::S
+#   functor::F
+#   function Cosheaf(site::S, functor::F) where {S,F}
+#     category(site) == dom(functor) || throw(ExceptionFunctorSheafMismatch(site, functor))
+#     iscontravariant(functor) == false || throw(ExceptionFunctorCovariant(functor))
+#     new{S,F}(site, functor)
+#   end
+# end
 
 # SECTION
 #########
 
+abstract type AbstractSheaf end
+
 abstract type AbstractSection end
 ## TODO abstract section is not exported in jpf/sheaves
 
-struct Section{X<:Sheaf,D,V} <: AbstractSection
+#getindex(X::DataSheaf, domain::D) where {X,D} = 
+getindex(X::DataSheaf{K,V,S}, i::Interval) where {K,V,S} = getindex.(Ref(data(X)), lower(i))  
+
+# the functor of the sheaf contains the data
+struct Section{X<:AbstractSheaf,D,V} <: AbstractSection
   sheaf::X
   domain::D
   value::V
+  function Section(sheaf::X, domain::D) where {X,D}
+    values = sheaf.data[domain]
+    new{X,D, typeof(values)}(sheaf, domain, values)
+  end
 end
 # XXX This is duplicated from jpf/sheaves, but defined over our site-based sheaves
 
@@ -104,6 +141,19 @@ functor(s::Section) = functor(sheaf(s))
 
 # display
 Base.show(io::IO, s::Section) = print(io, "$(value(s))\n  ⇑  \n$(domain(s))")
+
+dom(X::DataSheaf{K,V,S}) where {K,V,S} = S
+codom(X::DataSheaf{K,V,S}) where {K,V,S} = V
+do_ob_map(X::DataSheaf, U::Ob) = Section(X, U)
+do_hom_map(X::DataSheaf, f::Hom) = Restriction() 
+
+struct Restriction{X,D,V}
+  src::Section{X,D,V}
+  tgt::Section{X,D,V}
+  function Restriction(sheaf::AbstractSheaf, f::Hom) where Hom
+    new{X,D,V}(sheaf, Section{X,D,V}.(Ref(sheaf), [codom(f), dom(f)])...)
+  end
+end
 
 """    restrict(X::AbstractSheaf, s::Section, f::Hom) where Hom
 
