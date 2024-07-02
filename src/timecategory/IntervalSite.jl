@@ -11,13 +11,13 @@ import Catlab.CategoricalAlgebra: legs, apex, feet, colimit, limit
 using MLStyle
 using MLStyle.Modules.AST
 using MLStyle.Modules.Cond
-using Reexport
 import Base: (≤)
+
+using Reexport
 
 include("IntervalCategory.jl")
 
 @reexport using .IntervalCategory
-
 
 issite(::C) where {C<:Cat} = false
 

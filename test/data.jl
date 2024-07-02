@@ -1,102 +1,156 @@
 # TODO ramsey
+using ACSets, ACSets.ADTs
+using Catlab
+using TemporalData
+# other dependencies
 using Test
-using Random
-
 # DATA
-square_0 = @acset Graph begin
+_sq0 = @acset Graph begin
   V = 4
   E = 4
   src = [1,2,3,4]
   tgt = [2,3,4,1]
 end;
-square_1 = @acset Graph begin
+_sq1 = @acset Graph begin
   V = 4
   E = 4
   src = [1,2,3,4]
   tgt = [3,1,4,2]
 end;
-square_2 = @acset Graph begin
+_sq2 = @acset Graph begin
   V = 4
   E = 4
   src = [1,2,3,4]
   tgt = [2,3,4,1]
 end;
-square_3 = @acset Graph begin
+_sq3 = @acset Graph begin
   V = 4
   E = 4
   src = [1,2,3,4]
   tgt = [3,1,4,2]
 end;
-square_4 = @acset Graph begin
+_sq4 = @acset Graph begin
   V = 4
   E = 4
   src = [1,2,3,4]
   tgt = [2,3,4,1]
 end;
-sqs = [square_0, square_1, square_2, square_3, square_4];
-
-# span-like: TODO this is not a real span. just testing pairwise iteration in constructor 
-f1 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), square_1, square_0);
-f2 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), square_1, square_2);
-f3 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), square_3, square_2);
-f4 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), square_3, square_4);
+sqs = [_sq0, _sq1, _sq2, _sq3, _sq4];
+#
+f1 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq1, _sq0);
+f2 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq1, _sq2);
+f3 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq2);
+f4 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq4);
 spans = [Span(f1,f2),Span(f3,f4)];
+#
+X = make_sheaf(spans);
+
+# get 
 
 # morphisms
-g1 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), square_0, square_1);
-g2 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), square_1, square_2);
-g3 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), square_2, square_3);
-g4 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), square_3, square_4);
-morphisms = [g1, g2, g3, g4];
+_f1 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq0, _sq1);
+_f2 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq1, _sq2);
+_f3 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq2, _sq3);
+_f4 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq4);
+morphisms = [_f1, _f2, _f3, _f4];
 
-# morphisms=[ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), square_1to2, square_1)
-# ,ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), square_1to2, square_2)
-# ,ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), square_2to3, square_3)
-# ,ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), square_2to3, square_4)]
+# schematize a vertex-edge labed graph
+SchVELabeledGraph = BasicSchema([:V,:E], [(:src,:E,:V),(:tgt,:E,:V)],
+  [:VLabel,:ELabel], [(:vlabel,:V,:VLabel),(:elabel,:E,:ELabel)])
+@acset_type VELabeledGraph(SchVELabeledGraph, index=[:src,:tgt])
 
-# 
-function randomgraphs(n::Int, V::Int, E::Int) 
-  map(1:n) do x
-    _x = rand(1:V, E)
-    @acset Graph begin
-      V = V
-      E = E
-      src = _x
-      tgt = shuffle(_x) 
-    end
+# zig-zags
+SchSemilattice = BasicSchema([:V,:E,:Span]
+                             ,[(:src,:E,:V),(:tgt,:E,:V),(:apex,:Cospan,:V)])
+
+
+SchVETemporalGraph = BasicSchema([:V,:E], [(:src,:E,:V),(:tgt,:E,:V)],
+        [:Duration, :VTime, :ETime, :VLabel, :ELabel],
+				[(:duration, :V, :Duration), 
+				(:vlabel, :V, :VLabel),
+				(:vtime, :V, :VTime),
+				(:elabel, :E, :ELabel),
+				(:etime, :E, :ETime)])
+@acset_type VETemporalGraph(SchVETemporalGraph, index=[:src,:tgt])
+tempo = ACSetSpec(
+  :(VETemporalGraph{Int,Interval{Int},StrictIntervalEmbedding{Int},Symbol,Symbol}),
+	[Statement(:V, [Kwarg(:duration, Value(1)), 
+									Kwarg(:vlabel, Value(:a)), 
+									Kwarg(:vtime, Value(Interval(1)))])]);
+
+
+
+# maybe we can have diagram be an enum type
+# function add!(t::VETemporalGraph, diagram)
+# 	@match diagram begin
+# 		Ob(x) => add_part!(t, :V, level=length(x), vlabel=f(x), vtime=x)
+# 		Hom(x, y) => begin
+# 		  # does x and y exist already? get ids, if not, add them
+# 			add_part!(t, :E, src=src, tgt=tgt, etime=x, elabel=x)
+# 		end
+# 		Cov(x->z<-y) => begin
+#       # check homs and then their objects
+# 			add_part!(...)
+# 		end
+# 	end
+# end
+
+# BasicSchema(
+#   [:V,:E,:Cov],
+#   [(:src, :E, :V), (:tgt, :E, :V)], (:apex, :Cov, :V), 
+
+domain = ACSetSpec(
+  # the objects and morphisms in a category
+  :(VELabeledGraph{Interval{Int},StrictIntervalEmbedding{Int}}),
+  [
+   # pass in a dictionary of indices (Int) and values (Interval). 
+   # We can convert this to a list of statements
+   Statement(:V, [Kwarg(:vlabel, Value(Interval(1)))]) # 1
+   Statement(:V, [Kwarg(:vlabel, Value(Interval(2)))]) # 2
+   Statement(:V, [Kwarg(:vlabel, Value(Interval(1,2)))]) # 3	 
+	 #
+   Statement(:E, [Kwarg(:elabel, Value(SIE(Interval(1),Interval(1,2))))
+                  ,Kwarg(:src, Value(1)), Kwarg(:tgt, Value(3))])
+   Statement(:E, [Kwarg(:elabel, Value(SIE(Interval(2),Interval(1,2))))
+                  ,Kwarg(:src, Value(2)), Kwarg(:tgt, Value(3))])
+  ]
+)
+_gint = construct(VELabeledGraph{Interval{Int},StrictIntervalEmbedding{Int}}, domain)
+
+ACSetSpec(
+  :(VELabeledGraph{Graph,ACSetTransformation}),
+  map(morphisms) do f
+
+    Statement(:E, [Kwarg(:elabel, Value(f)), Kwarg(:src, Value(src)), Kwarg(:tgt, Value(tgt))])
   end
-end
-#
-""" Get edges from a graph"""
-get_edges(graph::ACSet) = zip(graph[:, :src], graph[:, :tgt])
-# TODO can be generalized for any ACSet
-""" Get edges shared among a vector of graphs"""
-compare_graphs(graphs::Vector{Graph}) = ∩(get_edges.(graphs)...)
-compare_graphs(first::Graph, second::Graph) = compare_graphs([first, second])
-#
-""" Reconstruct a graph from given set of shared edges """ 
-function recover_graph(edges::Vector{Tuple{Int,Int}}; vsize=0, esize=0)
-  if isempty(edges)
-    return @acset Graph begin V = vsize; E = esize; src = 1:vsize; tgt = 1:vsize end
-  end
-  #S
-  vsize = vsize == 0 ? max((edges...)...) : vsize # highest labeled vertex
-  esize = esize == 0 ? (1:vsize) : esize
-  src, tgt = [[x...] for x ∈ collect(zip(edges...))]
-  @acset Graph begin 
-    V = vsize
-    E = esize
-    src = src ∪ symdiff(1:vsize, src)
-    tgt = tgt ∪ symdiff(1:vsize, tgt)
-  end
-end
- 
+)
+
+gspec = ACSetSpec(
+    :(_VELabeledGraph{Graph,ACSetTransformation}),
+    [
+        Statement(:V, [Kwarg(:vlabel, Value(_sq0))])
+        Statement(:V, [Kwarg(:vlabel, Value(_sq0))])
+        Statement(:V, [Kwarg(:vlabel, Value(_sq0))])
+        Statement(:E, [Kwarg(:elabel, Value(_)), Kwarg(:src, Value(1)), Kwarg(:tgt, Value(3))])
+        Statement(:E, [Kwarg(:elabel, Value(_sq1)), Kwarg(:src, Value(2)), Kwarg(:tgt, Value(3))])
+    ]
+)
+g = construct(_VELabeledGraph{Graph,Graph}, gspec)
+
 # make random graphs
-N, V, E = 4, 10, 10; Vs = 1:V; Es= [2:E..., 1];
-out=map(PairIterator(randomgraphs(N, V, E))) do (g,h)
-  _G = recover_graph(compare_graphs(g,h); vsize=V, esize=E);
-  Span(ACSetTransformation.(Ref((V=Vs, E=Es)), Ref(_G), [g,h])...)
-end;
+N = 4; V = 10; E = 10;
+out = makerandomgraphs(N, V, E);
+# # TODO this will fail since we don't pass in Vs, Es
+
+
+@site _MySite <: StrictIntervalCat{Int}
+X = DataSheaf(_MySite(), out)
+_s1 = Section(X, Interval(1))
+_s2 = Section(X, Interval(2))
+_s12 = Section(X, Interval(1,2))
+
+
+# level(X) = [x1, ..., xN]
 
 # consider site
 # consider data::Vector{J{T}} where J<:Diagram

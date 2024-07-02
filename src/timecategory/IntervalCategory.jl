@@ -103,6 +103,12 @@ struct StrictIntervalEmbedding{T<:Number} <: IntervalEmbedding
   function StrictIntervalEmbedding(dom::Interval{T}) where {T<:Number}
     new{T}(dom,dom)
   end
+  # convenience
+  function StrictIntervalEmbedding(dom::T, codom::T) where {S,T<:Union{S,Interval{S}}}
+    dom = dom isa Interval ? dom : Interval(dom)
+    codom = codom isa Interval ? codom : Interval(codom)
+    new{T}(dom,codom)
+  end
   # handy
   function StrictIntervalEmbedding(pair::ObjectPair{Interval{T}}) where {T<:Number}
     new{T}(pair.objects.data...)

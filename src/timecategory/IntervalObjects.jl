@@ -5,7 +5,7 @@ module IntervalObjects
 # """
 # module IntervalObjects
 
-export Interval, τ, isembedded, dom, codom, bot, top, downset, joinsemilattice, lowertriangular, isdiagonal, ∩, ∪, ∂
+export Interval, τ, isembedded, dom, codom, bot, top, downset, joinsemilattice, lowertriangular, isdiagonal, ∩, ∪, ∂, lower
 
 # Base
 import Base: min, max, (+), (-), (≤), (≥), (<), (>), (<<), (>>), (∪), (∩), (⊆), (⊇), (∈), length, range

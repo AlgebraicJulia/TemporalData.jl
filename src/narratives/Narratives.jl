@@ -4,23 +4,29 @@ using Catlab
 
 using Reexport
 
-abstract type Narrative end
+include("SheafSite.jl")
+include("dataconsumption/DataConsumption.jl")
 
-struct CumulativeNarrative <: Narrative
-  cospans::Vector{Cospan}
+@reexport using .SheafSite
+@reexport using .DataConsumption
 
-  function CumulativeNarrative(data::DiscreteData)
-    map(x -> Section(FIdentity, x...), enumerate(data))
-  end
-  function CumulativeNarrative(data::ContinuousData)
-    map((t, v) -> Section(FIdentity, t, v), data)
-  end
-end
+# abstract type Narrative end
+
+# struct CumulativeNarrative <: Narrative
+#   cospans::Vector{Cospan}
+
+#   function CumulativeNarrative(data::DiscreteData)
+#     map(x -> Section(FIdentity, x...), enumerate(data))
+#   end
+#   function CumulativeNarrative(data::ContinuousData)
+#     map((t, v) -> Section(FIdentity, t, v), data)
+#   end
+# end
 
 
 
-struct PersistentNarrative <: Narrative
-  spans::Vector{Span}
-end
+# struct PersistentNarrative <: Narrative
+#   spans::Vector{Span}
+# end
 
 end
