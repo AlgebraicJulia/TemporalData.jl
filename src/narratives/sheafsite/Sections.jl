@@ -1,9 +1,14 @@
 module Sections
 
-abstract type AbstractSection end
+export AbstractSection, Section, Restriction
 
-abstract type AbstractSheaf end
-### TODO abstract section is not exported in jpf/sheaves
+using Catlab
+
+# other dependencies
+using MLStyle, MLStyle.Modules.AST
+using DataStructures
+
+abstract type AbstractSection end
 
 ##getindex(X::DataSheaf, domain::D) where {X,D} = 
 ## getindex(X::F, i::Interval) where F<:DataSheaf = getindex.(Ref(data(X)), lower(i))

@@ -17,6 +17,10 @@ using ...IntervalSite
 
 import Base: getindex
 
+abstract type AbstractTemporalData end
+
+
+
 # schema for temporal graph 
 SchVETemporalGraph = BasicSchema([:V,:E], [(:src,:E,:V),(:tgt,:E,:V)],
     [:Duration, :VTime, :ETime, :VLabel, :ELabel],
@@ -63,7 +67,7 @@ function make_sheaf(cospans::Vector{Multicospan{Ob, Hom, K}}) where {Ob, Hom, K}
   return X
 end
 
-get(X::DiscreteTimeGraph, src, tgt) = 
+# get(X::DiscreteTimeGraph, src, tgt) = 
 
 @data DoFlag begin
   DoValidation
@@ -90,7 +94,6 @@ end
 
 # ####
 
-abstract type AbstractTemporalData end
 
 # ZIGZAG VIEW
 # We receive intervals of information

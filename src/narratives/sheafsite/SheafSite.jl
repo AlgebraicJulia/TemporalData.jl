@@ -1,6 +1,6 @@
 module SheafSite
 
-export AbstractSheaf, AbstractSection, Sheaf, DataSheaf, Section, sheaf, domain, value, functor
+export AbstractSheaf, Sheaf, SchPresheaf, @sheaf, SmallCatSize, GraphCat
 
 # AlgebraicJulia dependencies
 using Catlab
@@ -8,26 +8,25 @@ import Catlab: functor
 import Catlab.CategoricalAlgebra.Categories: CatSize
 import Catlab.Theories: dom, codom, id, ob, hom
 import Catlab.CategoricalAlgebra: legs, apex, feet, colimit, limit
+using ACSets, ACSets.ADTs
 
 # other dependencies
+using MLStyle, MLStyle.Modules.AST, MLStyle.Modules.Cond
 using DataStructures
 
 using ...IntervalSite
 
 import Base: ∈
 
-abstract type AbstractSheaf end
+struct SmallCatSize <: CatSize end
 
-# @sheaf MySheaf : DiscreteTime → 
-function sheaf_impl(head,body) 
-  # parse
-  (sheaf, site, target) = @matchast head quote
-      $sheaf : $site → $target => (sheaf, site, target)
-      $sheaf : $site --> $target => (sheaf, site, target)
-    _ => nothing
-  end
-  
-end
+# schema for presheaf
+SchPresheaf = BasicSchema([:V, :E], [(:src,:E,:V),(:tgt,:E,:V)],
+    [:VIdx, :EIdx, :VLabel, :ELabel],
+    [(:vlabel, :V, :VLabel), (:vidx, :V, :VIdx)
+     ,(:elabel, :E, :ELabel), (:eidx, :E, :EIdx)]);
+
+abstract type AbstractSheaf end
 
 # The Sheaf knows about the Functor, and the functor knows about the Category.
 equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
@@ -35,28 +34,11 @@ equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} =
 """ This must be implemented for every functor """
 iscontravariant(F::Functor) = false
 
-struct ExceptionFunctorSheafMismatch{S<:Category{T where T}} <: Exception
-  site::S
-  functor::Functor
-end
-
-Base.showerror(io::IO, e::ExceptionFunctorSheafMismatch) = print(io, "Underlying category of site $(e.site) disagrees with the domain of $(e.functor)")
-
-struct ExceptionFunctorCovariance <: Exception
-  functor::Functor
-end
-Base.showerror(io::IO, e::ExceptionFunctorCovariance) = print(io, "Functor $(e.functor) needs to be covariant")
-
-struct ExceptionFunctorContravariance <: Exception
-  functor::Functor
-end
-Base.showerror(io::IO, e::ExceptionFunctorContravariance) = print(io, "Functor $(e.functor) needs to be contravariant")
-
-
 """ A sheaf is a Set-valued functor on a site """
 struct Sheaf{S<:Category{T where T}, F<:Functor} <: AbstractSheaf
   site::S
   functor::F
+  data::ACSet
   function Sheaf(site::S, functor::F) where {S,F}
     validateSite(site, functor)   
     new{S,F}(site, functor)
@@ -87,27 +69,6 @@ codom(X::Sheaf) = codom(functor(X))
 Base.show(io::IO, sheaf::Sheaf{S,F}) where {S,F} =
 print(io, "$(typeof(functor(sheaf)).name.name): $(site(sheaf)) → $(codom(functor(sheaf)).name.name)")
 
-struct DataSheaf{S} <: AbstractSheaf
-  site::S
-  data::ACSet
-  function DataSheaf(site::S, data::ACSet) where S
-    # check if S is a site
-    new{S}(site, data)
-  end
-  # this will assume that the data is being fed in as a sequence of instances
-  # function DataSheaf(site::S, data::Vector{X}) where {X,S}
-  #   new{Int,X,S}(site, pairs(data))
-  # end
-end
-
-site(X::DataSheaf) = X.site
-data(X::DataSheaf) = X.data
-
-ob(X::DataSheaf) = ob(site(X))
-hom(X::DataSheaf) = hom(site(X))
-
-Base.show(X::DataSheaf, io::IOBuffer) = print(io, "$(site(X))")
-
 # struct FData <: Functor{C<:Cat,FinSets} end
 # dom(::FData) = C
 # codom(::FData) = FinSets
@@ -136,78 +97,129 @@ Base.show(X::DataSheaf, io::IOBuffer) = print(io, "$(site(X))")
 #   end
 # end
 
-# SECTION
-#########
+# TODO upstream
+catdata(C::Cat) where {Cat<:Category} = (ob(C), hom(C))
+catdata(C::DataType) = C <: Category ? catdata(C()) : error("$C is not a category")
 
-abstract type AbstractSheaf end
-
-abstract type AbstractSection end
-### TODO abstract section is not exported in jpf/sheaves
-
-##getindex(X::DataSheaf, domain::D) where {X,D} = 
-## getindex(X::F, i::Interval) where F<:DataSheaf = getindex.(Ref(data(X)), lower(i))
-#getindex(X::DataSheaf, i::Interval) = map(k -> getfield(X, :data)[k], lower(i))
-
-"""
-
-A section is a sheaf-theoretical accessor
-"""
-struct Section{X<:AbstractSheaf,D,V} <: AbstractSection
-  sheaf::X
-  domain::D
-  value::V
-  function Section(sheaf::X, domain::D) where {X,D<:Interval}
-    values = getindex(sheaf, domain)
-    new{X,D, typeof(values)}(sheaf, domain, values)
-  end
-end
-# XXX This is duplicated from jpf/sheaves, but defined over our site-based sheaves
-
-# accessors
-sheaf(s::Section) = s.sheaf
-domain(s::Section) = s.domain
-value(s::Section) = s.value
-functor(s::Section) = functor(sheaf(s))
-
-# display
-Base.show(io::IO, s::Section) = print(io, "$(value(s))\n  ⇑  \n$(domain(s))")
-
-# dom(X::DataSheaf{K,V,S}) where {K,V,S} = S
-# codom(X::DataSheaf{K,V,S}) where {K,V,S} = V
-# do_ob_map(X::DataSheaf{K,V,S}, U) where {K,V,S} = Section(X, U)
-# do_hom_map(X::DataSheaf{K,V,S}, f::Hom) where {K,V,S} = Restriction() 
-
-struct Restriction{X,D,V}
-  src::Section{X,D,V}
-  tgt::Section{X,D,V}
-  function Restriction(src::Section{X,D,V}, tgt::Section{X,D,V}) where {X,D,V}
-      new{X,D,V}(src, tgt)
-  end
-  function Restriction(sheaf::X, f::Hom) where {X<:AbstractSheaf,Hom}
-    D, V = ob(sheaf), Graph 
-    new{X,D,V}(Section{X,D,V}.(Ref(sheaf), [codom(f), dom(f)])...)
-  end
+# TODO use in sites
+needtomake(x::Symbol, __module__=@__MODULE__) = @cond begin
+  isdefined(__module__, x) => (getfield(__module__, x), false);
+  _ => (x, true);
 end
 
-"""    restrict(X::AbstractSheaf, s::Section, f::Hom) where Hom
+import Base: *
+(*)(x::Symbol, y::Symbol) = Symbol(string(x)*string(y))
 
-If you supply a wrapped section, you should get a back a wrapped section.
-"""
-function restrict(s::Section, f::Hom) where Hom
-  Section(sheaf(s), dom(f), do_hom_map(functor(s), f)(value(s)))
+function makecat(name::Symbol, ob::Symbol, hom::Symbol, __module__=@__MODULE__)
+  ob, hom = getfield.(__module__, [ob, hom])
+  quote struct $name <: Category{$ob, $hom, SmallCatSize} end end
 end
-# TODO This is duplicated from jpf/sheaves
-""" Infix operator for restrict """
-(|)(s::Section, f::Hom) where Hom = restrict(s, f)
 
-function extend(cover::AbstractCover, sections::Section) end
+# TODO annotate types
+function makecat(name::Symbol, ob, hom)
+  quote struct $name <: Category{$ob, $hom, SmallCatSize} end end
+end
 
-# error
-struct ExceptionObjectNotInSite{T,S} <: Exception
-  object::T
+function acsettocat(acsetsymbol::Symbol, __module__=@__MODULE__)
+  getfield(__module__, acsetsymbol) <: ACSet || error("not an ACSet type")
+  makecat(acsetsymbol * :Cat, acsetsymbol, ACSetTransformation)
+end
+
+
+macro sheaf(head,body)
+  sheaf_impl(head,body,__module__) |> esc
+end
+
+# Consider the site to be "stuff" with "information" (coverage).
+# @sheaf MySheaf : Concrete → Abstraction ("...in terms of...")
+function sheaf_impl(head,body,__module__) 
+  # parse
+  (sheafname, sitename, targetname) = @matchast head quote
+      $sheaf : $site → $target => (sheaf, site, target)
+      $sheaf : $site --> $target => (sheaf, site, target)
+    _ => nothing
+  end
+  
+  # validate
+  (sheaf, create_sheaf) = needtomake(sheafname, __module__)
+  (site, create_site) = needtomake(sitename, __module__)
+  (target, create_target) = needtomake(targetname, __module__)
+
+  # substitute
+
+  # construct
+  result = quote end
+
+  # check if the target is a (co)presheaf or a category
+  # this is for the benefit of
+  #   1) the functor implementation
+  #   2) the ACSet Sheaf
+  targetcatname = target isa Symbol ? target * :Cat : targetname * :Cat
+  @cond begin
+    create_target => push!(result.args, quote end)
+    !(target <: Category) => push!(result.args, quote
+      struct $targetcatname <: Category{$target, ACSetTransformation, SmallCatSize} end
+    end)
+    # other case when target is a category already
+  end
+  
+  # this could be broken into small functions which push to result
+  if create_sheaf
+    functor = :F * sheafname
+    acsettype = :PSh * sheafname
+    acsetname = sitename * targetname
+    stmt = quote
+      # sheaf as functor struct
+      struct $functor <: Functor{$site, $targetcatname} end
+      dom(::$(functor)) = $site
+      codom(::$(functor)) = $target
+      do_ob_map(::$(functor), x::$(ob(site))) = x
+      do_hom_map(::$(functor), f::$(hom(site))) = f
+      site(::$(functor)) = dom($functor)
+
+      # sheaf as instance of ThPresheaf: TODO
+     
+      # sheaf as ACSet (as data)
+      @acset_type $acsettype(SchPresheaf, index=[:src,:tgt])
+      $acsetname = $acsettype{$(catdata(site))..., $target, ACSetTransformation}
+
+      # sheaf as empty struct
+      Sheaf(::$functor, data::ACSet) = Sheaf(site, functor, data)
+
+      # construct sheaf
+      function Sheaf(::$functor, data::$acsetname) end
+
+      # using the coverage type, build a constructor
+      
+      # accessing data in a sheaf
+      function Section(::$functor, x) end
+    end
+    push!(result.args, stmt)
+  end
+
+  return result
+end
+
+struct ExceptionFunctorSheafMismatch{S<:Category{T where T}} <: Exception
   site::S
+  functor::Functor
 end
 
-Base.show(io::IO, e::ExceptionObjectNotInSite) = print(io, "$(e.object) is not in $(e.site)")
+Base.showerror(io::IO, e::ExceptionFunctorSheafMismatch) = 
+print(io, "Underlying category of site $(e.site) disagrees with the domain of $(e.functor)")
+
+struct ExceptionFunctorCovariance <: Exception
+  functor::Functor
+end
+Base.showerror(io::IO, e::ExceptionFunctorCovariance) = 
+print(io, "Functor $(e.functor) needs to be covariant")
+
+struct ExceptionFunctorContravariance <: Exception
+  functor::Functor
+end
+Base.showerror(io::IO, e::ExceptionFunctorContravariance) = 
+print(io, "Functor $(e.functor) needs to be contravariant")
+
+
 
 end

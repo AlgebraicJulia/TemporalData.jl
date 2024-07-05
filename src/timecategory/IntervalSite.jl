@@ -54,6 +54,7 @@ function site_impl(head, body, __module__)
     isdefined(__module__, cat) => (getcategory(cat, params, __module__), true);
   end
   Ob, Hom = ob(category), hom(category)
+  # TODO replace with catdata
   
   # substitute instances of Ob, Hom, Cov, and S in the block
   substitute = @λ begin
