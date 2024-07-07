@@ -42,6 +42,7 @@ end
   refine(U::Cov, f::Hom) = Hom.(pullback.(legs(U), Ref(f)), Ref(dom(f)))
 end
 
+# TODO
 # @sheaf (DiscreteTime(), MyFunctor()) begin
 #   function restrict(s::Section, f::Hom)
 #     Section(sheaf(s), dom(f), do_hom_map(functor(s), f)(value(s)))

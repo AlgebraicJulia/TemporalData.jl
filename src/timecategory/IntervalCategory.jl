@@ -2,7 +2,7 @@ module IntervalCategory
 
 export StrictIntervalCat, WeakIntervalCat, StrictIntervalEmbedding, SIE, WeakIntervalEmbedding, WeakIntervalHomset, embed, compose, dom, codom, ob, hom, apex, legs, limit, colimit, (→), trivial_cut, category 
 
-import Base: (≤), (≥), (⊆), (⊇)
+import Base: (≤), (≥), (⊆), (⊇), ∈
 
 using Catlab
 import Catlab: functor
@@ -141,6 +141,8 @@ end
 # accessors
 ob(::Union{C, Type{C}}) where {T, C<:StrictIntervalCat{T}} = Interval{T}
 hom(::Union{C, Type{C}}) where {T, C<:StrictIntervalCat{T}} = StrictIntervalEmbedding{T}
+
+(∈)(x, ::C) where {O,H,S,C<:Category{O,H,S}} = x isa ob(C) || x isa hom(C)
 
 # categorical algebra
 

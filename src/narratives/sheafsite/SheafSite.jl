@@ -18,6 +18,10 @@ using ...IntervalSite
 
 import Base: ∈
 
+import Base: *
+(*)(x::Symbol, y::Symbol) = Symbol(string(x)*string(y))
+
+# 
 struct SmallCatSize <: CatSize end
 
 # schema for presheaf
@@ -34,97 +38,41 @@ equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} =
 """ This must be implemented for every functor """
 iscontravariant(F::Functor) = false
 
+# XXX this is duplicated from jpf/sheaves, but this is defined over sites rather than categories
 """ A sheaf is a Set-valued functor on a site """
-struct Sheaf{S<:Category{T where T}, F<:Functor} <: AbstractSheaf
+struct Sheaf{S,F,Data} <: AbstractSheaf
   site::S
   functor::F
-  data::ACSet
-  function Sheaf(site::S, functor::F) where {S,F}
-    validateSite(site, functor)   
-    new{S,F}(site, functor)
+  data::Data
+  # function Sheaf(site::S, functor::F) where {S,F}
+  #   validateSite(site, functor)   
+  #   new{S,F}(site, functor)
+  # end
+  function Sheaf(site::S, functor::F, data::Data) where {S,F,Data}
+    new{S,F,Data}(site, functor, data)
   end
-  # a set of spans consist of observables
-  # whose legs agree.
 end
-
-function validateSite(site::S, functor::F) where {S,F}
-  category(site) == dom(functor) || throw(ExceptionFunctorSheafMismatch(site, functor))
-  iscontravariant(functor) || throw(ExceptionFunctorContravariance(functor))
-end
-# XXX this is duplicated from jpf/sheaves, but this is defined over sites rather than categories
-
 # The site determines the category and the way the covers behave. If we have a
 # bunch of time-varying data, it means we already have a sheaf, the sections of
 # which are the data we have. 
 
 # accessors
-site(X::Sheaf) = X.site
-functor(X::Sheaf) = X.functor
-coverage(X::Sheaf) = coverage(site(X))
-ob(X::Sheaf) = ob(site(X))
-dom(X::Sheaf) = dom(functor(X))
-codom(X::Sheaf) = codom(functor(X))
+site(X::Sheaf{S,F,Data}) where {S,F,Data} = X.site
+functor(X::Sheaf{S,F,Data}) where {S,F,Data} = X.functor
+data(X::Sheaf{S,F,Data}) where {S,F,Data} = X.data
+coverage(X::Sheaf{S,F,Data}) where {S,F,Data} = coverage(site(X))
+ob(X::Sheaf{S,F,Data}) where {S,F,Data} = ob(site(X))
+hom(X::Sheaf{S,F,Data}) where {S,F,Data} = hom(site(X))
+dom(X::Sheaf{S,F,Data}) where {S,F,Data} = dom(functor(X))
+codom(X::Sheaf{S,F,Data}) where {S,F,Data} = codom(functor(X))
 
 # display
-Base.show(io::IO, sheaf::Sheaf{S,F}) where {S,F} =
-print(io, "$(typeof(functor(sheaf)).name.name): $(site(sheaf)) → $(codom(functor(sheaf)).name.name)")
+Base.show(io::IO, sheaf::Sheaf{S,F,Data}) where {S,F,Data} = print(io, "$(site(sheaf))\n$(functor(sheaf))\n$(data(sheaf))")
 
-# struct FData <: Functor{C<:Cat,FinSets} end
-# dom(::FData) = C
-# codom(::FData) = FinSets
-# do_ob_map(::FData, x) = x
-# do_hom_map(::FData, f) = f
-
-# struct FConstant <: Functor{C<:Cat, D<:Cat} end
-# dom(::FConstant) = C
-# codom(::FConstant) = D
-# do_ob_map(::FConstant, x) = x
-# do_hom_map(::FConstant, f) = id(x)
-
-# struct ConstantSheaf{S,F<:Functor} <: AbstractSheaf
-#   site::S,
-#   functor::F
-#   struct ConstantSheaf(site, F::Functor) end
-# end
-
-# struct Cosheaf{S<:AbstractSite, F<:Functor} <: AbstractSheaf
-#   site::S
-#   functor::F
-#   function Cosheaf(site::S, functor::F) where {S,F}
-#     category(site) == dom(functor) || throw(ExceptionFunctorSheafMismatch(site, functor))
-#     iscontravariant(functor) == false || throw(ExceptionFunctorCovariant(functor))
-#     new{S,F}(site, functor)
-#   end
-# end
-
-# TODO upstream
-catdata(C::Cat) where {Cat<:Category} = (ob(C), hom(C))
-catdata(C::DataType) = C <: Category ? catdata(C()) : error("$C is not a category")
-
-# TODO use in sites
-needtomake(x::Symbol, __module__=@__MODULE__) = @cond begin
-  isdefined(__module__, x) => (getfield(__module__, x), false);
-  _ => (x, true);
+function validateSite(site::S, functor::F) where {S,F}
+  category(site) == dom(functor) || throw(ExceptionFunctorSheafMismatch(site, functor))
+  iscontravariant(functor) || throw(ExceptionFunctorContravariance(functor))
 end
-
-import Base: *
-(*)(x::Symbol, y::Symbol) = Symbol(string(x)*string(y))
-
-function makecat(name::Symbol, ob::Symbol, hom::Symbol, __module__=@__MODULE__)
-  ob, hom = getfield.(__module__, [ob, hom])
-  quote struct $name <: Category{$ob, $hom, SmallCatSize} end end
-end
-
-# TODO annotate types
-function makecat(name::Symbol, ob, hom)
-  quote struct $name <: Category{$ob, $hom, SmallCatSize} end end
-end
-
-function acsettocat(acsetsymbol::Symbol, __module__=@__MODULE__)
-  getfield(__module__, acsetsymbol) <: ACSet || error("not an ACSet type")
-  makecat(acsetsymbol * :Cat, acsetsymbol, ACSetTransformation)
-end
-
 
 macro sheaf(head,body)
   sheaf_impl(head,body,__module__) |> esc
@@ -169,25 +117,24 @@ function sheaf_impl(head,body,__module__)
     acsettype = :PSh * sheafname
     acsetname = sitename * targetname
     stmt = quote
+      
       # sheaf as functor struct
       struct $functor <: Functor{$site, $targetcatname} end
       dom(::$(functor)) = $site
       codom(::$(functor)) = $target
       do_ob_map(::$(functor), x::$(ob(site))) = x
       do_hom_map(::$(functor), f::$(hom(site))) = f
-      site(::$(functor)) = dom($functor)
-
+      
+      site(::$(functor)) = dom($(functor)())
+      site($(functor)) = dom($(functor))
       # sheaf as instance of ThPresheaf: TODO
      
       # sheaf as ACSet (as data)
-      @acset_type $acsettype(SchPresheaf, index=[:src,:tgt])
+      @ACSets.acset_type $acsettype(SchPresheaf, index=[:src,:tgt])
       $acsetname = $acsettype{$(catdata(site))..., $target, ACSetTransformation}
 
       # sheaf as empty struct
-      Sheaf(::$functor, data::ACSet) = Sheaf(site, functor, data)
-
-      # construct sheaf
-      function Sheaf(::$functor, data::$acsetname) end
+      # Sheaf(::$functor, data) = Sheaf(site($functor())(), $functor(), data)
 
       # using the coverage type, build a constructor
       
@@ -198,6 +145,31 @@ function sheaf_impl(head,body,__module__)
   end
 
   return result
+end
+
+# TODO upstream
+catdata(C::Cat) where {Cat<:Category} = (ob(C), hom(C))
+catdata(C::DataType) = C <: Category ? catdata(C()) : error("$C is not a category")
+
+# TODO use in sites
+needtomake(x::Symbol, __module__=@__MODULE__) = @cond begin
+  isdefined(__module__, x) => (getfield(__module__, x), false);
+  _ => (x, true);
+end
+
+function makecat(name::Symbol, ob::Symbol, hom::Symbol, __module__=@__MODULE__)
+  ob, hom = getfield.(__module__, [ob, hom])
+  quote struct $name <: Category{$ob, $hom, SmallCatSize} end end
+end
+
+# TODO annotate types
+function makecat(name::Symbol, ob, hom)
+  quote struct $name <: Category{$ob, $hom, SmallCatSize} end end
+end
+
+function acsettocat(acsetsymbol::Symbol, __module__=@__MODULE__)
+  getfield(__module__, acsetsymbol) <: ACSet || error("not an ACSet type")
+  makecat(acsetsymbol * :Cat, acsetsymbol, ACSetTransformation)
 end
 
 struct ExceptionFunctorSheafMismatch{S<:Category{T where T}} <: Exception
@@ -220,6 +192,32 @@ end
 Base.showerror(io::IO, e::ExceptionFunctorContravariance) = 
 print(io, "Functor $(e.functor) needs to be contravariant")
 
+# struct FData <: Functor{C<:Cat,FinSets} end
+# dom(::FData) = C
+# codom(::FData) = FinSets
+# do_ob_map(::FData, x) = x
+# do_hom_map(::FData, f) = f
 
+# struct FConstant <: Functor{C<:Cat, D<:Cat} end
+# dom(::FConstant) = C
+# codom(::FConstant) = D
+# do_ob_map(::FConstant, x) = x
+# do_hom_map(::FConstant, f) = id(x)
+
+# struct ConstantSheaf{S,F<:Functor} <: AbstractSheaf
+#   site::S,
+#   functor::F
+#   struct ConstantSheaf(site, F::Functor) end
+# end
+
+# struct Cosheaf{S<:AbstractSite, F<:Functor} <: AbstractSheaf
+#   site::S
+#   functor::F
+#   function Cosheaf(site::S, functor::F) where {S,F}
+#     category(site) == dom(functor) || throw(ExceptionFunctorSheafMismatch(site, functor))
+#     iscontravariant(functor) == false || throw(ExceptionFunctorCovariant(functor))
+#     new{S,F}(site, functor)
+#   end
+# end
 
 end
