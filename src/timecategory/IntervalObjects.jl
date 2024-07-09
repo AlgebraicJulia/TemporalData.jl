@@ -39,7 +39,10 @@ struct Interval{T <: Number}
     bot ≤ top ? new{T}(bot, top) : throw(ExceptionInterval(bot, top))
   end
   function Interval(bot::T) where {T<:Number}
-    Interval(bot, bot)
+    new{T}(bot, bot)
+  end
+  function Interval(range::UnitRange{T}) where {T<:Number}
+    new{I}(first(range), last(range))
   end
 end
 
@@ -57,7 +60,6 @@ range(i::Interval{Int}) = bot(i):top(i)
 ∂(i::Interval) = (bot(i), top(i))
 
 lower(i::Interval) = isdiagonal(i) ? bot(i) : ∂(i)
-
 
 # geometry
 Base.length(i::Interval) = abs(top(i) - bot(i))

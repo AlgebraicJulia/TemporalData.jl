@@ -19,64 +19,9 @@ import Base: getindex
 
 abstract type AbstractTemporalData end
 
-
-
-# schema for temporal graph 
-SchVETemporalGraph = BasicSchema([:V,:E], [(:src,:E,:V),(:tgt,:E,:V)],
-    [:Duration, :VTime, :ETime, :VLabel, :ELabel],
-		[(:duration, :V, :Duration), (:vlabel, :V, :VLabel), (:vtime, :V, :VTime)
-    ,(:elabel, :E, :ELabel), (:etime, :E, :ETime)])
-
-# 
-@acset_type VETemporalGraph(SchVETemporalGraph, index=[:src,:tgt])
-
-# this should be constructed by a functor from DiscreteTime to target category 
-DiscreteTimeGraph = VETemporalGraph{Int, Interval{Int}, StrictIntervalEmbedding{Int}, Graph, ACSetTransformation};
-
-function make_sheaf(spans::Vector{Multispan{Ob, Hom, K}}) where {Ob, Hom, K}
-  X = DiscreteTimeGraph();
-  foreach(enumerate(spans)) do (t, span)
-    # add apex
-    add_part!(X, :V, duration = 2, vlabel = apex(span), vtime = Interval(t, t+1))
-    # add feet
-    vs = map(enumerate(feet(span))) do (k, foot)
-      add_part!(X, :V, duration = 1, vlabel = foot, vtime = Interval(t+k-1))
-    end
-    # add legs
-    foreach(legs(span)) do leg
-      add_part!(X, :E, elabel = leg, etime = SIE(Interval(t), Interval(t,t+1)), src = vs[1], tgt = vs[2])
-    end
-  end
-  return X
-end
-
-function make_sheaf(cospans::Vector{Multicospan{Ob, Hom, K}}) where {Ob, Hom, K}
-  X = DiscreteTimeGraph();
-  foreach(enumerate(cospans)) do (t, cospan)
-    # add apex
-    add_part!(X, :V, duration = 2, vlabel = apex(cospan), vtime = Interval(t, t+1))
-    # add feet
-    vs = map(enumerate(feet(cospan))) do (k, foot)
-      add_part!(X, :V, duration = 1, vlabel = foot, vtime = Interval(t+k-1))
-    end
-    # add legs
-    foreach(legs(cospan)) do leg
-      add_part!(X, :E, elabel = leg, etime = SIE(Interval(t), Interval(t,t+1)), src = vs[1], tgt = vs[2])
-    end
-  end
-  return X
-end
-
-# get(X::DiscreteTimeGraph, src, tgt) = 
-
-@data DoFlag begin
-  DoValidation
-  DoNothing
-end
-
 # we define a Pair Iterator for validating data pairwise
 struct PairIterator{T}; data::Vector{T} end
-Base.iterate(iter::PairIterator, state::Int=1) = state < length(iter.data) ? ((iter.data[state], iter.data[state+1]), state+1) : nothing
+Base.iterate(iter::PairIterator, state::Int=1) = if state < length(iter.data); ((iter.data[state], iter.data[state+1]), state+1) end
 Base.IteratorSize(::Type{PairIterator}) = Base.HasLength()
 Base.length(iter::PairIterator) = max(0, length(iter.data) - 1)
 
@@ -90,10 +35,42 @@ end
 # make a span
 # Cover(X::VETemporalGraph{Int, Ob, Hom, T1, T2}, x) where {Ob,Hom,T1,T2} = x
 
-# incident(X, Interval(2,2), :vtime)
+# TODO deduplicate vertices
+function makesheaf(F::Functor, spans::Vector{Multispan{Ob,Hom,K}}) where {Ob,Hom,K}
+  X = acset(F)();
+  foreach(enumerate(spans)) do (t, span)
+    # add apex
+    add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1))
+    # add feet
+    vs = map(enumerate(feet(span))) do (k, foot)
+      add_part!(X, :V, vlabel = foot, vidx = Interval(t+k-1))
+    end
+    # add legs
+    foreach(legs(span)) do leg
+      add_part!(X, :E, elabel = leg, eidx = SIE(Interval(t), Interval(t,t+1)), src = vs[1], tgt = vs[2])
+    end
+  end
+  return X
+end
 
-# ####
-
+# TODO deduplicate vertices
+function makesheaf(F::Functor, cospans::Vector{Multicospan{Ob,Hom,K}}) where {Ob,Hom,K} 
+  X = acset(F)();
+  foreach(enumerate(cospans)) do (t, cospan)
+    # add apex
+    add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1)) 
+    # add feet
+    vs = map(enumerate(feet(cospan))) do (k, foot)
+      add_part!(X, :V, vlabel = foot, vtime = Interval(t+k-1))
+    end
+    # TODO this adds a redundant vertex
+    # add legs
+    foreach(legs(cospan)) do leg
+      add_part!(X, :E, eidx = SIE(Interval(t), Interval(t, t+1)), src = vs[1], tgt = vs[2])
+    end
+  end
+  return X
+end
 
 # ZIGZAG VIEW
 # We receive intervals of information
@@ -113,7 +90,7 @@ struct TemporalZigZag{Apex,Hom,Legs} <: AbstractTemporalData
   function TemporalZigZag(spans::Vector{Multispan{Apex,Hom,Legs}}) where {Apex,Hom,Legs}
     new{Apex,Hom,Legs}(spans)
   end
-  function TemporalZigZag(spans::Vector{Multispan{Apex,Hom,Legs}}, DoValidation::DoFlag) where {Apex,Hom,Legs}
+  function TemporalZigZag(spans::Vector{Multispan{Apex,Hom,Legs}}) where {Apex,Hom,Legs}
     filtered = filter(collect(PairIterator(spans))) do (s,t)
       feet(s)[2] == feet(t)[1]
     end

@@ -1,6 +1,6 @@
 module SheafSite
 
-export AbstractSheaf, Sheaf, SchPresheaf, @sheaf, SmallCatSize, GraphCat
+export AbstractSheaf, Sheaf, SchPresheaf, @sheaf, SmallCatSize, GraphCat, site, functor, data, coverage, ob, hom, dom, codom, getindex
 
 # AlgebraicJulia dependencies
 using Catlab
@@ -16,12 +16,10 @@ using DataStructures
 
 using ...IntervalSite
 
-import Base: ∈
+import Base: ∈, *
 
-import Base: *
 (*)(x::Symbol, y::Symbol) = Symbol(string(x)*string(y))
 
-# 
 struct SmallCatSize <: CatSize end
 
 # schema for presheaf
@@ -38,6 +36,11 @@ equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} =
 """ This must be implemented for every functor """
 iscontravariant(F::Functor) = false
 
+# The site determines the category and the way the covers behave. If we have a
+# bunch of time-varying data, it means we already have a sheaf, the sections of
+# which are the data we have. 
+
+
 # XXX this is duplicated from jpf/sheaves, but this is defined over sites rather than categories
 """ A sheaf is a Set-valued functor on a site """
 struct Sheaf{S,F,Data} <: AbstractSheaf
@@ -52,14 +55,50 @@ struct Sheaf{S,F,Data} <: AbstractSheaf
     new{S,F,Data}(site, functor, data)
   end
 end
-# The site determines the category and the way the covers behave. If we have a
-# bunch of time-varying data, it means we already have a sheaf, the sections of
-# which are the data we have. 
 
-# accessors
+# constructors
+function Sheaf(F::Functor, spans::Vector{Multispan{Ob,Hom,K}}) where {Ob,Hom,K}
+  X = acset(F)();
+  foreach(enumerate(spans)) do (t, span)
+    # add apex
+    add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1))
+    # add feet
+    vs = map(enumerate(feet(span))) do (k, foot)
+      add_part!(X, :V, vlabel = foot, vidx = Interval(t+k-1))
+    end
+    # add legs
+    foreach(legs(span)) do leg
+      add_part!(X, :E, elabel = leg, eidx = SIE(Interval(t), Interval(t,t+1)), src = vs[1], tgt = vs[2])
+    end
+  end
+  return Sheaf(site(F), F, X)
+end
+
+# TODO deduplicate vertices
+function Sheaf(F::Functor, cospans::Vector{Multicospan{Ob,Hom,K}}) where {Ob,Hom,K} 
+  X = acset(F)();
+  foreach(enumerate(cospans)) do (t, cospan)
+    # add apex
+    add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1)) 
+    # add feet
+    vs = map(enumerate(feet(cospan))) do (k, foot)
+      add_part!(X, :V, vlabel = foot, vtime = Interval(t+k-1))
+    end
+    # TODO this adds a redundant vertex
+    # add legs
+    foreach(legs(cospan)) do leg
+      add_part!(X, :E, eidx = SIE(Interval(t), Interval(t, t+1)), src = vs[1], tgt = vs[2])
+    end
+  end
+  return Sheaf(site(F), F, X)
+end
+
+# dot accessors
 site(X::Sheaf{S,F,Data}) where {S,F,Data} = X.site
 functor(X::Sheaf{S,F,Data}) where {S,F,Data} = X.functor
 data(X::Sheaf{S,F,Data}) where {S,F,Data} = X.data
+
+# composed accessors
 coverage(X::Sheaf{S,F,Data}) where {S,F,Data} = coverage(site(X))
 ob(X::Sheaf{S,F,Data}) where {S,F,Data} = ob(site(X))
 hom(X::Sheaf{S,F,Data}) where {S,F,Data} = hom(site(X))
@@ -69,10 +108,7 @@ codom(X::Sheaf{S,F,Data}) where {S,F,Data} = codom(functor(X))
 # display
 Base.show(io::IO, sheaf::Sheaf{S,F,Data}) where {S,F,Data} = print(io, "$(site(sheaf))\n$(functor(sheaf))\n$(data(sheaf))")
 
-function validateSite(site::S, functor::F) where {S,F}
-  category(site) == dom(functor) || throw(ExceptionFunctorSheafMismatch(site, functor))
-  iscontravariant(functor) || throw(ExceptionFunctorContravariance(functor))
-end
+# SHEAF MACRO
 
 macro sheaf(head,body)
   sheaf_impl(head,body,__module__) |> esc
@@ -118,6 +154,9 @@ function sheaf_impl(head,body,__module__)
     acsetname = sitename * targetname
     stmt = quote
       
+      # sheaf as empty struct
+      # Sheaf(::$functor, data) = Sheaf(site($functor())(), $functor(), data)
+      
       # sheaf as functor struct
       struct $functor <: Functor{$site, $targetcatname} end
       dom(::$(functor)) = $site
@@ -133,8 +172,8 @@ function sheaf_impl(head,body,__module__)
       @ACSets.acset_type $acsettype(SchPresheaf, index=[:src,:tgt])
       $acsetname = $acsettype{$(catdata(site))..., $target, ACSetTransformation}
 
-      # sheaf as empty struct
-      # Sheaf(::$functor, data) = Sheaf(site($functor())(), $functor(), data)
+      # retrieving the acset
+      acset(::$functor) = $acsetname 
 
       # using the coverage type, build a constructor
       
@@ -145,6 +184,14 @@ function sheaf_impl(head,body,__module__)
   end
 
   return result
+end
+
+Base.getindex(X::Sheaf, range::UnitRange{T}) where T = get(X, Interval(range)) 
+Base.getindex(X::Sheaf, codom::UnitRange{T}, dom::UnitRange{T}) where T = get(X, SIE(Interval(codom), Interval(dom)))
+
+function validateSite(site::S, functor::F) where {S,F}
+  category(site) == dom(functor) || throw(ExceptionFunctorSheafMismatch(site, functor))
+  iscontravariant(functor) || throw(ExceptionFunctorContravariance(functor))
 end
 
 # TODO upstream

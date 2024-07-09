@@ -4,7 +4,6 @@
 using ACSets, ACSets.ADTs
 using Catlab
 using TemporalData
-
 # other dependencies
 using MLStyle
 using Test
@@ -12,7 +11,7 @@ using Test
 # FIRST EXAMPLE
 @sheaf MySheaf : DiscreteTime --> Graph begin end;
 
-# make some data
+# conjure some data
 _sq0 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
 _sq1 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [3,1,4,2] end;
 _sq2 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
@@ -24,27 +23,27 @@ sqs = [_sq0, _sq1, _sq2, _sq3, _sq4];
 #    sq1     sq3
 #   v/   \vv/  \v
 # sq0    sq2   sq4
-f1 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq1, _sq0);
-f2 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq1, _sq2);
-f3 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq2);
-f4 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq4);
-spans = [Span(f1,f2),Span(f3,f4)];
-#
+_f1 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq1, _sq0);
+_f2 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq1, _sq2);
+_f3 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq2);
+_f4 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq4);
+_spans = [Span(_f1, _f2), Span(_f3, _f4)];
 
-# TODO this should make a sheaf based on the sheaf's schema
-_X = make_sheaf(spans);
-
-# get vlabel at time = Interval(1,2)
-getindex.(Ref(X.subparts.vlabel), incident(_X, Interval(1,2), :vtime))
-
-# get elabel at inclusion Interval(1,1) --> Interval(1,2)
-getindex.(Ref(X.subparts.elabel), incident(_X, SIE(Interval(1),Interval(1,2)), :etime))
+# TODO sort the edges 1-2, 2-3
 
 # make the sheaf
-sheaf = Sheaf(DiscreteTime(), FMySheaf(), _X)
+_sheaf = Sheaf(FMySheaf(), _spans);
+
+# as a sanity check, let's verify that we can get the vlabel at time = Interval(1,2)
+getindex.(Ref(_data.subparts.vlabel), incident(_data, Interval(1,2), :vtime))
+# ...and the elabel at inclusion Interval(1,1) --> Interval(1,2)
+getindex.(Ref(_data.subparts.elabel), incident(_data, SIE(Interval(1), Interval(1,2)), :etime))
+
+
+Sheaf(FMySheaf(), _data)
 
 # TODO erroneously assuming ob(sheaf) = underlying category
-function get(X::Sheaf{S,F,Data}, idx) where {S,F,Data}
+function get(X::Sheaf, idx)
   query = @match idx begin
     idx && if idx isa ob(X) end => getindex.(Ref(data(X).subparts.vlabel), incident(data(X), idx, :vtime))
     idx && if idx isa hom(X) end => getindex.(Ref(data(X).subparts.elabel), incident(data(X), idx, :etime))
@@ -57,27 +56,24 @@ function get(X::Sheaf{S,F,Data}, idx) where {S,F,Data}
   end
 end
 
-_i1=SIE(Interval(1), Interval(1,2))
-_i2=SIE(Interval(2), Interval(1,2))
-Cospan(_i1,_i2)
-# given a cospan C = a --> c <-- b,
-# extract the shape * --> * <-- *
-#   (a -> (b,c) -> (f,g) -> C)
-#   1. get(X, apex(C))
-#   2. get.(Ref(X), feet(C))
-#   3. get.(Ref(X), legs(C))
-# diagram can be an anonymous function whose signature matches shape(J)
+_i1=SIE(Interval(1), Interval(1,2));
+_i2=SIE(Interval(2), Interval(1,2));
+Cospan(_i1,_i2);
 
-get(sheaf, _i1)
-get(sheaf, _i2)
+# retrieve the 
+get(_sheaf, _i1)
 
-function get!(X::Sheaf{S,F,Data}, idx) where {S,F,Data}
+get(_sheaf, _i2)
+
+
+# getindex(sheaf, a:b) = get(sheaf, Interval(a,b))
+# getindex(sheaf, i:j, a:b) = get(sheaf, SIE(Interval(i,j), Interval(a,b)))
+function compute!(X::Sheaf{S,F,Data}, idx) where {S,F,Data}
   @match get(X, idx) begin
     Some(x) => x
     Nothing => nothing
   end
 end
-
 
 # morphisms
 _f1 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq0, _sq1);
@@ -189,4 +185,12 @@ _s12 = Section(X, Interval(1,2))
 # @sheaf site data
 #   | verify that the diagram J obeys the coverage of the site
 #   | verify that the T<:Ob
+
+# given a cospan C = a --> c <-- b,
+# extract the shape * --> * <-- *
+#   (a -> (b,c) -> (f,g) -> C)
+#   1. get(X, apex(C))
+#   2. get.(Ref(X), feet(C))
+#   3. get.(Ref(X), legs(C))
+# diagram can be an anonymous function whose signature matches shape(J)
 
