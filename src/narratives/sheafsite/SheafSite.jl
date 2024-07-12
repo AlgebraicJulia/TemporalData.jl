@@ -1,6 +1,6 @@
 module SheafSite
 
-export AbstractSheaf, Sheaf, SchPresheaf, @sheaf, SmallCatSize, GraphCat, site, functor, data, coverage, ob, hom, dom, codom, getindex
+export AbstractSheaf, Sheaf, SchPresheaf, @sheaf, SmallCatSize, GraphCat, site, functor, data, coverage, ob, hom, dom, codom, getindex, acset
 
 # AlgebraicJulia dependencies
 using Catlab
@@ -22,11 +22,14 @@ import Base: ∈, *
 
 struct SmallCatSize <: CatSize end
 
+function acset end
+
 # schema for presheaf
 SchPresheaf = BasicSchema([:V, :E], [(:src,:E,:V),(:tgt,:E,:V)],
     [:VIdx, :EIdx, :VLabel, :ELabel],
     [(:vlabel, :V, :VLabel), (:vidx, :V, :VIdx)
      ,(:elabel, :E, :ELabel), (:eidx, :E, :EIdx)]);
+
 
 abstract type AbstractSheaf end
 
@@ -54,44 +57,45 @@ struct Sheaf{S,F,Data} <: AbstractSheaf
   function Sheaf(site::S, functor::F, data::Data) where {S,F,Data}
     new{S,F,Data}(site, functor, data)
   end
+  # function Sheaf(functor::Functor, X::Data, spans::Vector{Multispan{Ob,Hom,K}}) where {Data<:ACSet,Ob,Hom,K}
+  #   foreach(enumerate(spans)) do (t, span)
+  #     # add apex
+  #     add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1))
+  #     # add feet
+  #     vs = map(enumerate(feet(span))) do (k, foot)
+  #       add_part!(X, :V, vlabel = foot, vidx = Interval(t+k-1))
+  #     end
+  #     # add legs
+  #     foreach(legs(span)) do leg
+  #       add_part!(X, :E, elabel = leg, eidx = SIE(Interval(t), Interval(t,t+1)), src = vs[1], tgt = vs[2])
+  #     end
+  #   end
+  #   @info functor
+  #   Site = dom(functor)
+  #   return new{Site,Functor,Data}(Site(), functor, X)
+  # end
+  # function Sheaf(functor::Functor, X::Data, cospans::Vector{Multicospan{Ob,Hom,K}}) where {Data<:ACSet,Ob,Hom,K} 
+  #   foreach(enumerate(cospans)) do (t, cospan)
+  #     # add apex
+  #     add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1)) 
+  #     # add feet
+  #     vs = map(enumerate(feet(cospan))) do (k, foot)
+  #       add_part!(X, :V, vlabel = foot, vtime = Interval(t+k-1))
+  #     end
+  #     # TODO this adds a redundant vertex
+  #     # add legs
+  #     foreach(legs(cospan)) do leg
+  #       add_part!(X, :E, eidx = SIE(Interval(t), Interval(t, t+1)), src = vs[1], tgt = vs[2])
+  #     end
+  #   end
+  #   @info functor
+  #   Site = dom(functor)
+  #   return new{Site,Functor,Data}(Site(), functor, X)
+  # end
 end
-
-# constructors
-function Sheaf(F::Functor, spans::Vector{Multispan{Ob,Hom,K}}) where {Ob,Hom,K}
-  X = acset(F)();
-  foreach(enumerate(spans)) do (t, span)
-    # add apex
-    add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1))
-    # add feet
-    vs = map(enumerate(feet(span))) do (k, foot)
-      add_part!(X, :V, vlabel = foot, vidx = Interval(t+k-1))
-    end
-    # add legs
-    foreach(legs(span)) do leg
-      add_part!(X, :E, elabel = leg, eidx = SIE(Interval(t), Interval(t,t+1)), src = vs[1], tgt = vs[2])
-    end
-  end
-  return Sheaf(site(F), F, X)
-end
-
+# fixed diagrams have converters to unfixed diagrams. call 
+# FreeDiagram(Cospan/Span)
 # TODO deduplicate vertices
-function Sheaf(F::Functor, cospans::Vector{Multicospan{Ob,Hom,K}}) where {Ob,Hom,K} 
-  X = acset(F)();
-  foreach(enumerate(cospans)) do (t, cospan)
-    # add apex
-    add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1)) 
-    # add feet
-    vs = map(enumerate(feet(cospan))) do (k, foot)
-      add_part!(X, :V, vlabel = foot, vtime = Interval(t+k-1))
-    end
-    # TODO this adds a redundant vertex
-    # add legs
-    foreach(legs(cospan)) do leg
-      add_part!(X, :E, eidx = SIE(Interval(t), Interval(t, t+1)), src = vs[1], tgt = vs[2])
-    end
-  end
-  return Sheaf(site(F), F, X)
-end
 
 # dot accessors
 site(X::Sheaf{S,F,Data}) where {S,F,Data} = X.site
@@ -106,7 +110,10 @@ dom(X::Sheaf{S,F,Data}) where {S,F,Data} = dom(functor(X))
 codom(X::Sheaf{S,F,Data}) where {S,F,Data} = codom(functor(X))
 
 # display
-Base.show(io::IO, sheaf::Sheaf{S,F,Data}) where {S,F,Data} = print(io, "$(site(sheaf))\n$(functor(sheaf))\n$(data(sheaf))")
+function Base.show(io::IO, sheaf::Sheaf{S,F,Data}) where {S,F,Data}
+  print(io, "Site: $(site(sheaf)), Functor: $(functor(sheaf))\n")
+  pretty_tables(data(sheaf); autowrap = true, columns_width = 30, linebreaks = true, show_row_number = false)
+end
 
 # SHEAF MACRO
 
@@ -143,11 +150,14 @@ function sheaf_impl(head,body,__module__)
     create_target => push!(result.args, quote end)
     !(target <: Category) => push!(result.args, quote
       struct $targetcatname <: Category{$target, ACSetTransformation, SmallCatSize} end
+      ob(::$(targetcatname)) = $target
+      hom(::$(targetcatname)) = ACSetTransformation
     end)
     # other case when target is a category already
   end
   
   # this could be broken into small functions which push to result
+  # TODO I am displeased by the symbol munging
   if create_sheaf
     functor = :F * sheafname
     acsettype = :PSh * sheafname
@@ -173,7 +183,8 @@ function sheaf_impl(head,body,__module__)
       $acsetname = $acsettype{$(catdata(site))..., $target, ACSetTransformation}
 
       # retrieving the acset
-      acset(::$functor) = $acsetname 
+      acset(::$functor) = $acsetname
+      acset($(functor)) = $acsetname
 
       # using the coverage type, build a constructor
       
