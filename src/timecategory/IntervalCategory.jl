@@ -139,8 +139,12 @@ abstract type StrictIntervalCat{T} <: Category{Interval, StrictIntervalEmbedding
 end
 
 # accessors
-ob(::Union{C, Type{C}}) where {T, C<:StrictIntervalCat{T}} = Interval{T}
-hom(::Union{C, Type{C}}) where {T, C<:StrictIntervalCat{T}} = StrictIntervalEmbedding{T}
+ob(::StrictIntervalCat{T}) where T = Interval{T}
+ob(::Type{StrictIntervalCat{T}}) where T = Interval{T}
+
+hom(::StrictIntervalCat{T}) where T = StrictIntervalEmbedding{T}
+hom(::Type{StrictIntervalCat{T}}) where T = StrictIntervalEmbedding{T}
+
 
 (∈)(x, ::C) where {O,H,S,C<:Category{O,H,S}} = x isa ob(C) || x isa hom(C)
 

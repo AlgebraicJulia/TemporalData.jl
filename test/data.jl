@@ -9,111 +9,43 @@ using MLStyle
 using Test
 
 # FIRST EXAMPLE
-@sheaf MySheaf : DiscreteTime --> Graph begin end;
+dtg = Sheaf(DiscreteTime(), Graph); 
 
-# conjure some data
-_sq0 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
-_sq1 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [3,1,4,2] end;
-_sq2 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
-_sq3 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [3,1,4,2] end;
-_sq4 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
-sqs = [_sq0, _sq1, _sq2, _sq3, _sq4];
-#
-_f1 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq1, _sq0);
-_f2 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq1, _sq2);
-_f3 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq2);
-_f4 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq4);
-_spans = [Span(_f1, _f2), Span(_f3, _f4)];
 
 # TODO sort the edges 1-2, 2-3
 
-function makesheaf(functor::Functor, X::Data, spans::AbstractArray{Multispan{Ob,Hom,K}}) where {Data<:ACSet,Ob,Hom,K}
-  foreach(enumerate(spans)) do (t, span)
-    # add apex
-    _apex = add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1))
-    # add feet
-    _vs = map(enumerate(feet(span))) do (k, foot)
-      add_part!(X, :V, vlabel = foot, vidx = Interval(t+k-1))
-    end
-    # add legs
-    foreach(enumerate(legs(span))) do (k, leg)
-      add_part!(X, :E, elabel = leg, eidx = SIE(Interval(t+k-1), Interval(t,t+1)), src = _vs[k], tgt = _apex)
-    end
-  end
-  Site = dom(functor)
-  return Sheaf(Site(), functor, X)
-end
-
-
-function makesheaf(functor::Functor, X::Data, cospans::AbstractArray{Multicospan{Ob,Hom,K}}) where {Data<:ACSet,Ob,Hom,K} 
-  foreach(enumerate(cospans)) do (t, cospan)
-    # add apex
-    _apex = add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1)) 
-    # add feet
-    _vs = map(enumerate(feet(cospan))) do (k, foot)
-      add_part!(X, :V, vlabel = foot, vtime = Interval(t+k-1))
-    end
-    # TODO this adds a redundant vertex
-    # add legs
-    foreach(enumerate(legs(cospan))) do (k, leg)
-      add_part!(X, :E, eidx = SIE(Interval(t+k-1), Interval(t, t+1)), src = _apex, tgt = vs[k])
-    end
-  end
-  Site = dom(functor)
-  return Sheaf(Site(), functor, X)
-end
-
 # make the sheaf
-_sheaf = makesheaf(FMySheaf(), acset(FMySheaf())(), _spans);
-# TODO challenged here as acset function is defined in TemporalData.Narratives.SheafSite, whereas I am calling it in Main. Hygienic issue.
+add_data!(dtg, _spans);
 
-# as a sanity check, let's verify that we can get the vlabel at time = Interval(1,2)
-getindex.(Ref(_data.subparts.vlabel), incident(_data, Interval(1,2), :vtime))
-# ...and the elabel at inclusion Interval(1,1) --> Interval(1,2)
-getindex.(Ref(_data.subparts.elabel), incident(_data, SIE(Interval(1), Interval(1,2)), :etime))
-
-# TODO erroneously assuming ob(sheaf) = underlying category
-function get(X::Sheaf, val)
-  query = @match val begin
-    val && if val isa ob(X) end => getindex.(Ref(data(X).subparts.vlabel), incident(data(X), val, :vidx))
-    val && if val isa hom(X) end => getindex.(Ref(data(X).subparts.elabel), incident(data(X), val, :eidx))
-    val && if val isa ob(codom(functor(X))) end => getindex.(Ref(data(X).subparts.vidx), incident(data(X), val, :vlabel)) 
-    _ => nothing
-  end
-  @match query begin
-    query && if isnothing(query) end => query
-    query && if !isempty(query) end => Some(query)
-    _ => nothing
-  end
-end
-
+#  
 _i1=SIE(Interval(1), Interval(1,2));
 _i2=SIE(Interval(2), Interval(1,2));
+
 Cospan(_i1,_i2);
 
 # does not yet exist
 _i3=SIE(Interval(1), Interval(1,3));
 
 # retrieve the 
-get(_sheaf, _i1)
-get(_sheaf, _i2)
+get(dtg, _i1)
+get(dtg, _i2)
 
 # this should return nothing
-get(_sheaf, Interval(1,3)) 
+get(dtg, Interval(1,3)) 
+
 # this should return a new value
-compute!(_sheaf, Interval(1,3))
 
 # 
 @data Shapes begin
-  ShapeSpan(x)
-  ShapeCospan(x)
+  SSpan(x)
+  SCospan(x)
 end
 
-function get(X::Sheaf, s::ShapeSpan) end
+_c = SCospan(Cospan(_i1, _i2));
 
-# get cospan at some element
-function get(X::Sheaf, c::ShapeCospan)
-  # get apex
+getindex!(dtg, _c)
+
+# get apex
   # apex = @match c begin
   #   ShapeCospan(x) => @match get.(Ref(X), x) begin
   #     # get edges into apex
@@ -127,7 +59,7 @@ function get(X::Sheaf, c::ShapeCospan)
   # end
   # get apex
   _apex = @match c begin
-    ShapeCospan(x) => get(X, x)
+      ShapeCospan(x) => get(X, apex(x))
     _ => nothing
   end
   @info _apex
@@ -139,6 +71,7 @@ function get(X::Sheaf, c::ShapeCospan)
   # get feet
   @info feet
 end
+
 
 # getindex(sheaf, a:b) = get(sheaf, Interval(a,b))
 # getindex(sheaf, i:j, a:b) = get(sheaf, SIE(Interval(i,j), Interval(a,b)))

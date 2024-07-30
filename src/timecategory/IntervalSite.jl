@@ -81,8 +81,11 @@ function site_impl(head, body, __module__)
       struct $site <: $category end
       issite(::$(site)) = true
       category(::$(site)) = $category
-      Catlab.ob(::$(site)) = ob(category($site()))
-      Catlab.hom(::$(site)) = hom(category($site()))
+
+      ob(::$(site)) = ob(category($site()))
+      ob(::Type{$(site)}) = ob(category($site()))
+      hom(::$(site)) = hom(category($site()))
+      hom(::Type{$(site)}) = hom(category($site()))
     end)
   end
   push!(result.args, quote $defs end)

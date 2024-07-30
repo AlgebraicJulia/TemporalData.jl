@@ -8,13 +8,7 @@ using Catlab
 using MLStyle
 
 # This demonstration will reproduce two examples of time-varying graphs from "Towards a Unified Theory of Time-varying Data." Let's instantiate a sheaf where graphs are indexed by discrete time intervals:
-@sheaf MyFirstSheaf : DiscreteTime --> Graph begin end;
-
-# Julia does several things here:
-#
-#   1. It creates a Functor struct. A presheaf, after all, is a functor. This functor will also be used for dispatching on sheaf-specific functions in TemporalData.jl.
-#   2. It instantiates a labeled graph schema used by the sheaf for storing data.
-#   3. Graphs are ACSets (and therefore objects of a functor category of Graph Schemas to Set) but does not exist in Catlab.jl as an instance of ThCategory, so we create a GraphCat <: Category{Graph, ACSetTransformation, SmallCatSize} struct.
+dtg = Sheaf(DiscreteTime(), Graph);
 
 # We define a set of graphs using the @acset macro. 
 _G0 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
@@ -55,3 +49,47 @@ _f4 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq4);
 _spans = [Span(_f1, _f2), Span(_f3, _f4)];
 
 # Let's make the sheaf
+
+
+# another example
+_dtg = Sheaf(DiscreteTime(), Graph);
+
+# conjure some data
+_sq0 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
+_sq1 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [3,1,4,2] end;
+_sq2 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
+_sq3 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [3,1,4,2] end;
+_sq4 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
+sqs = [_sq0, _sq1, _sq2, _sq3, _sq4];
+#
+_f1 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq1, _sq0);
+_f2 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq1, _sq2);
+_f3 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq2);
+_f4 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq4);
+_spans = [Span(_f1, _f2), Span(_f3, _f4)];
+
+# let's add our data to the acset
+add_data!(_dtg, _spans);
+
+#  
+_i1 = SIE(Interval(1), Interval(1,2));
+_i2 = SIE(Interval(2), Interval(1,2));
+_c = Cospan(_i1,_i2)
+
+# 
+get(_dtg, _i1)
+get(_dtg, _i2)
+
+# this should return nothing
+get(_dtg, Interval(1,3))
+
+# this should return 
+get!(_dtg, Interval(1,3))
+
+getindex(_dtg, _c)
+
+_j1 = SIE(Interval(2), Interval(1,2))
+_j2 = SIE(Interval(2), Interval(2,3))
+_s = Span(_j1, _j2)
+
+getindex(_dtg, _s)
