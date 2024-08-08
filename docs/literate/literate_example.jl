@@ -31,27 +31,33 @@ spans1 = [span1, span2];
 
 # Let's add the Spans to our Sheaf
 add_data!(dtg1, spans1)
+# TODO there is a duplicate Interval(2, 2) added to the graph
 
 (i1, i2, i3) = map(x -> Interval(x), 1:3)
-i12 = Interval(1, 2)
-i13 = Interval(1, 3)
+i12 = Interval(1, 2); i13 = Interval(1, 3)
 
-@assert get(dtg1, i1).value == G0
-@assert get(dtg1, i2).value == G1
-@assert get(dtg1, i3).value == G2
+@assert get(dtg1, i1)[1] == G0
+@assert get(dtg1, i2)[1] == G1
+@assert get(dtg1, i3)[1] == G2
 
-@assert get(dtg1, SIE(i1, i12)).value == hom01_0
+# should return the ACSetTransformation G01 --> G0
+@assert get(dtg1, SIE(i1, i12))[1] == hom01_0
+
+# should return the graph over Interval(1,2) 
+@assert get(dtg1, i12)[1] == G01
 
 # should return Any[] but ought to return nothing!
 get(dtg1, i13)
 
-get(dtg1, i12)
-
 # this should return the times for G01 and G12, as they are identical graphs
 get(dtg1, apex(span1))
 
-# this should return G0 and G1
-get.(Ref(dtg1), feet(span1)) == [G0, G1]
+
+# let's verify the feet of the span are G0 and G1
+@assert feet(span1) == [G0, G1]
+
+# this should return Interval(1) and Interval(2)
+get.(Ref(dtg1), feet(span1)) 
 
 # # we want this to return the pullback of the cospan
 # get!(dtg, Interval(1, 3))
