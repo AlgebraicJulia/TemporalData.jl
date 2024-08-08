@@ -11,7 +11,6 @@ using Test
 # FIRST EXAMPLE
 dtg = Sheaf(DiscreteTime(), Graph); 
 
-
 # TODO sort the edges 1-2, 2-3
 
 # make the sheaf

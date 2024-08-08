@@ -25,6 +25,7 @@ include("narratives/Narratives.jl")
 @site DiscreteTime <: StrictIntervalCat{Int} begin
   cover(fs::Vector{Hom}) = Cover(Cospan(fs...))
   cover(x::Ob) = Cover(Hom(Ob(bot(x)), x))
+  cover(x::Ob, p::Int) = Cospan(Hom.([Ob(bot(x), p), Ob(p, top(x))], Ref(Ob(x)))...)
   iscovering(U::Cov) = apex(U) ⊆ coproduct(feet(U)) 
   refine(U::Cov, f::Hom) = Hom.(pullback.(legs(U), Ref(f)), Ref(dom(f)))
   Base.show(io::IO, U::Cov) = print(io, "DiscreteTime($(apex(U)), $(legs(U)))")
