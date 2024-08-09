@@ -1,4 +1,4 @@
-using Revise
+# using Revise
 using TemporalData
 
 # AlgebraicJulia dependencies
@@ -52,12 +52,20 @@ get(dtg1, i13)
 # this should return the times for G01 and G12, as they are identical graphs
 get(dtg1, apex(span1))
 
+get(dtg1, span1)
+get(dtg1, span2)
 
 # let's verify the feet of the span are G0 and G1
 @assert feet(span1) == [G0, G1]
 
 # this should return Interval(1) and Interval(2)
 get.(Ref(dtg1), feet(span1)) 
+
+# this returns the objects lying over Interval(1)
+Section(dtg1, i1)
+
+# this returns the objects  
+Section(dtg1, SIE(i1, i12))
 
 # # we want this to return the pullback of the cospan
 # get!(dtg, Interval(1, 3))

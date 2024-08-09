@@ -1,6 +1,3 @@
-module SheafSite
-
-# AlgebraicJulia dependencies
 using Catlab
 import Catlab: functor
 import Catlab.CategoricalAlgebra.Categories: CatSize
@@ -16,7 +13,6 @@ using MLStyle, MLStyle.Modules.AST, MLStyle.Modules.Cond
 using DataStructures
 
 using ...IntervalSite
-import ...IntervalSite: site
 
 import Base: ∈, *, get, getindex
 
@@ -79,12 +75,6 @@ function Base.show(io::IO, sheaf::Sheaf)
   pretty_tables(data(sheaf); autowrap = false, columns_width = 20, linebreaks = false, show_row_number = false)
 end
 
-Base.getindex(sheaf::X, range::UnitRange{T}) where {X<:AbstractSheaf, T} = get(sheaf, Interval(range)) 
-
-function Base.getindex(sheaf::X, codom::UnitRange{T}, dom::UnitRange{T}) where {X<:AbstractSheaf, T}
-  get(sheaf, StrictIntervalEmbedding(Interval(codom), Interval(dom)))
-end
-
 add_part!(X::Sheaf, kw...) = add_part!(data(X), kw...)
 export add_part!
 
@@ -93,6 +83,7 @@ function add_data!(X::Sheaf, spans::AbstractArray{Multispan{Ob,Hom,K}}) where {O
     # add apex
     apx = add_part!(X, :V, vlabel = apex(span), vidx = Interval(t,t+1))
     # add feet
+    # TODO this is where the duplicate vertex would be added
     vs = map(enumerate(feet(span))) do (k, foot)
       add_part!(X, :V, vlabel = foot, vidx = Interval(t+k-1))
     end
@@ -104,66 +95,6 @@ function add_data!(X::Sheaf, spans::AbstractArray{Multispan{Ob,Hom,K}}) where {O
 end
 export add_data!
 
-# TODO move to Section
-# also what if the index is the same type as the ob
-function get(X::Sheaf, val) where Sheaf <: AbstractSheaf
-  @match val begin
-    # if val is an interval, get its corresponding vertex label
-    ::ob(X) => getindex.(Ref(vlabel(X)), incident(data(X), val, :vidx))
-    # if val is an SIE, get its corresponding edge label
-    ::hom(X) => getindex.(Ref(elabel(X)), incident(data(X), val, :eidx))
-    # if val is a graph, get its underlying vertex
-    ::values(X).ob => getindex.(Ref(vidx(X)), incident(data(X), val, :vlabel))
-    # if val is a graph hom, get its underlying edge
-    ::values(X).hom => getindex.(Ref(eidx(X)), incident(data(X), val, :elabel))
-    _ => nothing
-  end
-end
-export get
-
-# return the multispan
-# function _get(X::Sheaf, span::Multispan{Ob,Hom,K}) where {Ob, Hom, K}
-#     # get index underlying apex
-#     get(X, apex(span))
-# end
-
-# TODO this just relies on the apex
-function getindex(X::Sheaf, cospan::Multicospan{Ob,Hom,K}) where {Ob,Hom,K}
-  apexids = incident(data(X), apex(cospan), :vidx)
-  legs = getindex.(Ref(data(X).subparts.elabel) 
-                    ,incident(data(X), apexids, :tgt)[1])
-  Cospan(legs...)
-end
-export getindex
-
-function getindex(X::Sheaf, span::Multispan{Ob,Hom,K}) where {Ob,Hom,K}
-  apexids = incident(data(X), apex(span), :vidx)
-  legs = getindex.(Ref(data(X).subparts.elabel)
-                    ,incident(data(X), apexids, :tgt)[1])
-  # Span(_legs...) 
-  legs
-end
-
-# function getindex!(X::Sheaf, c::Cospan) where Sheaf <: AbstractSheaf
-
-# function getindex!(X::Sheaf, val::Interval) where Sheaf <: AbstractSheaf
-    # apexids = incidenti.(Ref(data(X)), , Ref(:vidx))
-# end
-
-# # TODO just use Cospan, no need for shapes
-function getindex!(X::Sheaf, val::Cospan) where Sheaf <: AbstractSheaf
-  # get id of apex
-  apexids, the_apex = (incident(data(X), apex(val), :vidx), get(X, apex(val)))
-  # get legs
-  legids, legs = @match incident(data(dtg), apexids, :tgt) begin
-      xs => (xs, getindex.(Ref(data(dtg).subparts.elabel), xs[1]))
-    _ => nothing
-  end
-  legs
-  # Cospan(legs...)
-end
-
 # The Sheaf knows about the Functor, and the functor knows about the Category.
-equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
+# equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
 
-end
