@@ -81,15 +81,14 @@ export add_part!
 function add_data!(X::Sheaf, spans::AbstractArray{Multispan{Ob,Hom,K}}) where {Ob,Hom,K}
   foreach(enumerate(spans)) do (t, span)
     # add apex
-    apx = add_part!(X, :V, vlabel = apex(span), vidx = Interval(t,t+1))
-    # add feet
+    the_apex = add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1))
     # TODO this is where the duplicate vertex would be added
     vs = map(enumerate(feet(span))) do (k, foot)
       add_part!(X, :V, vlabel = foot, vidx = Interval(t+k-1))
     end
     # add legs
     foreach(enumerate(legs(span))) do (k, leg)
-      add_part!(X, :E, elabel = leg, eidx = SIE(Interval(t+k-1), Interval(t,t+1)), src = vs[k], tgt = apx)
+      add_part!(X, :E, elabel = leg, eidx = SIE(Interval(t+k-1), Interval(t,t+1)), src = vs[k], tgt = the_apex)
     end
   end
 end

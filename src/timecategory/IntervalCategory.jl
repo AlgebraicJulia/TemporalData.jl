@@ -25,7 +25,7 @@ abstract type SmallCatSize <: CatSize end
 abstract type IntervalCat <: Category{Interval, IntervalEmbedding, SmallCatSize} end
 
 ## WEAK INTERVAL EMBEDDINGS
-###########################
+## ########################
 
 struct ExceptionWeakIntervalEmbedding <: Exception
   dom::Interval
@@ -83,7 +83,7 @@ struct WeakIntervalHomset
 end
 
 ## STRICT INTERVAL EMBEDDINGS
-#############################
+## ##########################
 
 struct ExceptionStrictIntervalEmbedding <: Exception
   dom::Interval
@@ -127,8 +127,7 @@ Base.show(io::IO, f::StrictIntervalEmbedding{T}) where T = print(io, "$(dom(f)) 
 """ The category of intervals and their strict embeddings (inclusions). """
 abstract type StrictIntervalCat{T} <: Category{Interval, StrictIntervalEmbedding, SmallCatSize} where T end
 
-""" The instantiation of the category of strict embeddings
-"""
+""" The instantiation of the category of strict embeddings """
 @instance ThCategory{Interval, StrictIntervalEmbedding} begin
   dom(f::StrictIntervalEmbedding) = f.dom
   codom(f::StrictIntervalEmbedding) = f.codom
@@ -145,8 +144,26 @@ ob(::Type{StrictIntervalCat{T}}) where T = Interval{T}
 hom(::StrictIntervalCat{T}) where T = StrictIntervalEmbedding{T}
 hom(::Type{StrictIntervalCat{T}}) where T = StrictIntervalEmbedding{T}
 
+# generally useful, upstream? TODO
+Base.in(x, ::C) where {O,H,S,C<:Category{O,H,S}} = x isa ob(C) || x isa hom(C)
+Base.in(x, ::Type{C}) where {O,H,S,C<:Category{O,H,S}} = x isa ob(C) || x isa hom(C)
 
-(∈)(x, ::C) where {O,H,S,C<:Category{O,H,S}} = x isa ob(C) || x isa hom(C)
+# more display methods
+function Base.show(io::IO, cospan::Multicospan{Interval{T}, SIE{T}, K}) where {T,K}
+    head = apex(cospan)
+    left, right = feet(cospan)
+    print(io, "Cospan:\n    $head   \n   ╱      ╲\n$left  $right")
+end
+
+function Base.show(io::IO, span::Multispan{Interval{T}, SIE{T}, K}) where {T,K}
+    head = apex(span)
+    left, right = feet(span)
+    print(io, "Span:\n    $head   \n   ╱      ╲\n$left  $right")
+end
+
+
+# TODO
+# function Base.show(io::IO, cospans::Vector{Multicospan{Interval{T}, SIE{T}, K}}) where {T,K} end
 
 # categorical algebra
 

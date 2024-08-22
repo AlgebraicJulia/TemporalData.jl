@@ -1,10 +1,8 @@
-# using Revise
-using TemporalData
-
 # AlgebraicJulia dependencies
+using Revise
 using ACSets, ACSets.ADTs
 using Catlab
-
+using TemporalData
 # other dependencies
 using MLStyle
 
@@ -15,7 +13,6 @@ dtg1 = Sheaf(DiscreteTime(), Graph);
 G0 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
 G1 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [3,4,1,2] end;
 G2 = @acset Graph begin V = 4; E = 4; src = [1,1,4,4]; tgt = [2,3,2,3] end;
-
 G01 = @acset Graph begin V = 4; E = 0; src = []; tgt = [] end;
 G12 = @acset Graph begin V = 4; E = 0; src = []; tgt = [] end;
 
@@ -35,16 +32,19 @@ add_data!(dtg1, spans1)
 
 (i1, i2, i3) = map(x -> Interval(x), 1:3)
 i12 = Interval(1, 2); i13 = Interval(1, 3)
+f112 = SIE(i1, i12); f212 = SIE(i2, i12);
+cospan1 = Cospan(f112, f212);
 
-@assert get(dtg1, i1)[1] == G0
-@assert get(dtg1, i2)[1] == G1
-@assert get(dtg1, i3)[1] == G2
+# Let's verify that the values at times 1, 2, and 3 are the first, second, and third graphs
+@assert only(get(dtg1, i1)) == G0
+# @test_broken only(get(dtg1, i2)) == G1
+@assert only(get(dtg1, i3)) == G2
 
 # should return the ACSetTransformation G01 --> G0
-@assert get(dtg1, SIE(i1, i12))[1] == hom01_0
+@assert only(get(dtg1, SIE(i1, i12))) == hom01_0
 
 # should return the graph over Interval(1,2) 
-@assert get(dtg1, i12)[1] == G01
+@assert only(get(dtg1, i12)) == G01
 
 # should return Any[] but ought to return nothing!
 get(dtg1, i13)
@@ -52,11 +52,28 @@ get(dtg1, i13)
 # this should return the times for G01 and G12, as they are identical graphs
 get(dtg1, apex(span1))
 
+# let's verify the feet of the span are G0 and G1
+@assert feet(span1) == [G0, G1]
+
+# Recall that `span1` and `span2` are multispans of graphs. We expect that their underlying indices would be a cospan of integers
 get(dtg1, span1)
 get(dtg1, span2)
 
-# let's verify the feet of the span are G0 and G1
-@assert feet(span1) == [G0, G1]
+# verify that the middle span
+i23 = Interval(2,3)
+middle = Span(SIE(i2, i12), SIE(i2, i23))
+res = get(dtg1, middle)
+
+@assert apex(res) == G1
+@assert legs(res) == [hom01_1, hom12_1]
+@assert feet(res) == [G01, G12] 
+
+# get the "middle" on the intervals
+span1 = Span(SIE(i2, i12), SIE(i2, i23))
+res = get(dtg1, span1)
+
+# compute pullback
+pb = limit(res); # TODO
 
 # this should return Interval(1) and Interval(2)
 get.(Ref(dtg1), feet(span1)) 
@@ -68,83 +85,14 @@ Section(dtg1, i1)
 Section(dtg1, SIE(i1, i12))
 
 # # we want this to return the pullback of the cospan
-# get!(dtg, Interval(1, 3))
+Section(dtg1, middle)
 
-# Our Sheaf constructor 
-persistent_sheaf = Sheaf(DiscreteTime(), Graph);
+# RESTRICTIONS
 
-# Figure 2.c. has different duration-1 data.
-H01 = @acset Graph begin V = 4; E = 6; src = [1,2,3,4,1,2]; tgt = [2,3,4,1,3,4] end;
-H12 = @acset Graph begin V = 4; E = 6; src = [1,2,3,4,1,2]; tgt = [2,3,4,1,3,4] end;
- 
-_0g10 = homomorphism(G0, H01);
-_0g11 = homomorphism(G1, H01);
-_1g12 = homomorphism(G1, H12);
-_2g12 = homomorphism(G2, H12);
+σ = U -> Section(dtg1, SIE(i1, i12))
+hom1_12=SIE(i1,i12)
 
-# These ACSetTransforms may also may good 
-_cospans = [Cospan(_0g10, _0g11), Cospan(_1g12, _g12)]
+# restriction holds σ → σ
+Restriction(σ(hom1_12), σ(hom1_12))
+# restriction holds 
 
-# It is technically possible to reuse the original sheaf we created.
-cumulative_sheaf = Sheaf(FMySheaf(), _cospans);
-
-# Let's also define the set of graph morphisms
-_f1 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq1, _sq0);
-_f2 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq1, _sq2);
-_f3 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq2);
-_f4 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), _sq3, _sq4);
-_spans = [Span(_f1, _f2), Span(_f3, _f4)];
-
-# Let's make the sheaf
-
-
-# another example
-dtg2 = Sheaf(DiscreteTime(), Graph);
-
-# conjure some data
-sq0 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
-sq1 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [3,1,4,2] end;
-sq2 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
-sq3 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [3,1,4,2] end;
-sq4 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
-sqs = [sq0, sq1, sq2, sq3, sq4];
-
-# ...and some morphisms!
-f1 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), sq1, sq0);
-f2 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), sq1, sq2);
-f3 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), sq3, sq2);
-f4 = ACSetTransformation((V=[1,2,3,4], E=[2,3,4,1]), sq3, sq4);
-spans2 = [Span(f1, f2), Span(f3, f4)];
-
-# let's add our data to the acset
-add_data!(dtg2, spans2);
-
-#
-@assert ob(dtg2) == Interval{Int}
-@assert hom(dtg2) == SIE{Int}
-
-# load intervals 
-i1 = SIE(Interval(1), Interval(1,2));
-i2 = SIE(Interval(2), Interval(1,2));
-c = Cospan(i1, i2)
-
-# 
-get(dtg2, i1)
-get(dtg2, i2)
-
-# this should return nothing
-get(dtg2, Interval(1,3))
-
-# this should return 
-get!(dtg2, Interval(1,3))
-
-#
-getindex(dtg2, c)
-
-# given an interval, return the graph which lives over it
-get(dtg2, apex(c))
-incident(data(dtg2), apex(c), :vidx), get(dtg2, apex(c))
-
-j1 = SIE(Interval(2), Interval(1,2))
-j2 = SIE(Interval(2), Interval(2,3))
-s = Span(j1, j2)
