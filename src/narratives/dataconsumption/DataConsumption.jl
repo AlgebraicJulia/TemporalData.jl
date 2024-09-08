@@ -21,7 +21,11 @@ abstract type AbstractTemporalData end
 
 # we define a Pair Iterator for validating data pairwise
 struct PairIterator{T}; data::Vector{T} end
-Base.iterate(iter::PairIterator, state::Int=1) = if state < length(iter.data); ((iter.data[state], iter.data[state+1]), state+1) end
+function Base.iterate(iter::PairIterator, state::Int=1)
+    if state < length(iter.data)
+        ((iter.data[state], iter.data[state+1]), state+1) 
+    end
+end
 Base.IteratorSize(::Type{PairIterator}) = Base.HasLength()
 Base.length(iter::PairIterator) = max(0, length(iter.data) - 1)
 
@@ -37,49 +41,52 @@ end
 
 # TODO deduplicate vertices
 function makesheaf(F::Functor, spans::Vector{Multispan{Ob,Hom,K}}) where {Ob,Hom,K}
-  X = acset(F)();
-  foreach(enumerate(spans)) do (t, span)
-    # add apex
-    add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1))
-    # add feet
-    vs = map(enumerate(feet(span))) do (k, foot)
-      add_part!(X, :V, vlabel = foot, vidx = Interval(t+k-1))
+    X = acset(F)();
+    foreach(enumerate(spans)) do (t, span)
+      # add apex
+      add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1))
+      # add feet
+      vs = map(enumerate(feet(span))) do (k, foot)
+        add_part!(X, :V, vlabel = foot, vidx = Interval(t+k-1))
+      end
+      # add legs
+      foreach(legs(span)) do leg
+        add_part!(X, :E, elabel = leg, eidx = SIE(Interval(t), Interval(t,t+1)), src = vs[1], tgt = vs[2])
+      end
     end
-    # add legs
-    foreach(legs(span)) do leg
-      add_part!(X, :E, elabel = leg, eidx = SIE(Interval(t), Interval(t,t+1)), src = vs[1], tgt = vs[2])
-    end
-  end
-  return X
+    return X
 end
 
 # TODO deduplicate vertices
 function makesheaf(F::Functor, cospans::Vector{Multicospan{Ob,Hom,K}}) where {Ob,Hom,K} 
-  X = acset(F)();
-  foreach(enumerate(cospans)) do (t, cospan)
-    # add apex
-    add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1)) 
-    # add feet
-    vs = map(enumerate(feet(cospan))) do (k, foot)
-      add_part!(X, :V, vlabel = foot, vtime = Interval(t+k-1))
+    X = acset(F)();
+    foreach(enumerate(cospans)) do (t, cospan)
+      # add apex
+      add_part!(X, :V, vlabel = apex(span), vidx = Interval(t, t+1)) 
+      # add feet
+      vs = map(enumerate(feet(cospan))) do (k, foot)
+        add_part!(X, :V, vlabel = foot, vtime = Interval(t+k-1))
+      end
+      # TODO this adds a redundant vertex
+      # add legs
+      foreach(legs(cospan)) do leg
+        add_part!(X, :E, eidx = SIE(Interval(t), Interval(t, t+1)), src = vs[1], tgt = vs[2])
+      end
     end
-    # TODO this adds a redundant vertex
-    # add legs
-    foreach(legs(cospan)) do leg
-      add_part!(X, :E, eidx = SIE(Interval(t), Interval(t, t+1)), src = vs[1], tgt = vs[2])
-    end
-  end
-  return X
+    return X
 end
 
 # ZIGZAG VIEW
 # We receive intervals of information
 
 struct ExceptionSpanMismatch{T} <: Exception
-  val1::T
-  val2::T
+    val1::T
+    val2::T
 end
-Base.showerror(io::IOBuffer, e::ExceptionSpanMismatch{T}) where T = print(io, "$(e.val1) does not match $(e.val2)")
+function Base.showerror(io::IOBuffer, e::ExceptionSpanMismatch{T}) where T
+    print(io, "$(e.val1) does not match $(e.val2)")
+end
+
 checkmatch(dom,codom) = dom(f) == codom(f) || throw(ExceptionSpanMismatch(dom,codom))
 
 """

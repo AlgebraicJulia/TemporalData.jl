@@ -52,9 +52,11 @@ struct WeakIntervalEmbedding <: IntervalEmbedding
     dom ⊆ codom ? new(dom, codom, 0) : throw(ExceptionWeakIntervalEmbedding(dom, codom, 0))
   end
 end
+export WeakIntervalEmbedding
 
 """ The category of intervals and their "weak" embeddings (a ↪ b if length(b) ≥ length(a)) """
 abstract type WeakIntervalCat{T} <: Category{Interval, WeakIntervalEmbedding, SmallCatSize} where {T<:Number} end
+export WeakIntervalCat
 
 """
 Distinguished from the category of intervals and their strict embeddings, we implement the category of Intervals (which we call "loose interval embeddings") as defined by Schultz, Spivak, and Vasilakopoulou in "Dynamical systems and sheaves."
@@ -93,26 +95,30 @@ end
 Base.showerror(io::IO, e::ExceptionStrictIntervalEmbedding) = print(io, "The domain ", e.dom, " is not within the codomain ", e.codom)
 
 struct StrictIntervalEmbedding{T<:Number} <: IntervalEmbedding
-  dom::Interval{T}
-  codom::Interval{T}
-  # nontrivial case
-  function StrictIntervalEmbedding(dom::Interval{T}, codom::Interval{T}) where {T <: Number}
-    dom ⊆ codom ? new{T}(dom, codom) : throw(ExceptionStrictIntervalEmbedding(dom, codom))
-  end
-# trivial case: returns the identity morphism
-  function StrictIntervalEmbedding(dom::Interval{T}) where {T<:Number}
-    new{T}(dom,dom)
-  end
-  # convenience
-  function StrictIntervalEmbedding(dom::T, codom::T) where {S,T<:Union{S,Interval{S}}}
-    dom = dom isa Interval ? dom : Interval(dom)
-    codom = codom isa Interval ? codom : Interval(codom)
-    new{T}(dom,codom)
-  end
-  # handy
-  function StrictIntervalEmbedding(pair::ObjectPair{Interval{T}}) where {T<:Number}
-    new{T}(pair.objects.data...)
-  end
+    dom::Interval{T}
+    codom::Interval{T} 
+    # nontrivial case
+    function StrictIntervalEmbedding(dom::Interval{T}, codom::Interval{T}) where {T <: Number}
+        dom ⊆ codom ? new{T}(dom, codom) : throw(ExceptionStrictIntervalEmbedding(dom, codom))
+    end
+    # this method is for hom, which returns StrictIntervalEmbedding{T}
+    function StrictIntervalEmbedding{T}(dom::Interval{T}, codom::Interval{T}) where {T<:Number}
+        new(dom, codom)
+    end
+    # trivial case: returns the identity morphism
+    function StrictIntervalEmbedding(dom::Interval{T}) where {T<:Number}
+        new{T}(dom,dom)
+    end
+    # convenience
+    function StrictIntervalEmbedding(dom::T, codom::T) where {S,T<:Union{S,Interval{S}}}
+        dom = dom isa Interval ? dom : Interval(dom)
+        codom = codom isa Interval ? codom : Interval(codom)
+        new{T}(dom,codom)
+    end
+    # handy
+    function StrictIntervalEmbedding(pair::ObjectPair{Interval{T}}) where {T<:Number}
+        new{T}(pair.objects.data...)
+    end
 end
 
 """ alias for StrictIntervalEmbedding """
@@ -136,6 +142,7 @@ abstract type StrictIntervalCat{T} <: Category{Interval, StrictIntervalEmbedding
     StrictIntervalEmbedding(dom(f), codom(g))
   end
 end
+# TODO PR to Catlab to make instantiation create the abstract type
 
 # accessors
 ob(::StrictIntervalCat{T}) where T = Interval{T}
@@ -143,6 +150,10 @@ ob(::Type{StrictIntervalCat{T}}) where T = Interval{T}
 
 hom(::StrictIntervalCat{T}) where T = StrictIntervalEmbedding{T}
 hom(::Type{StrictIntervalCat{T}}) where T = StrictIntervalEmbedding{T}
+
+hom(::Type{C}, x, y) where C = hom(C)(x,y)
+
+export hom
 
 # generally useful, upstream? TODO
 Base.in(x, ::C) where {O,H,S,C<:Category{O,H,S}} = x isa ob(C) || x isa hom(C)

@@ -1,3 +1,4 @@
+# This file defines Section and Restriction constructors.
 using Catlab
 
 # other dependencies
@@ -27,6 +28,8 @@ struct Section{X<:AbstractSheaf, D, V} <: AbstractSection
 end
 export Section
 # XXX This is duplicated from jpf/sheaves, but defined over our site-based sheaves
+
+# TODO this should be like a view
 
 function Section(sheaf::X, cospan::Multicospan) where {X<:AbstractSheaf}
     value = get(sheaf, cospan)
@@ -77,7 +80,7 @@ function Base.get(X::Sheaf, x) where Sheaf <: AbstractSheaf
     end
 end
     
-    """
+"""
 Given a span of indices (or values) `span` on a sheaf `X`, obtain the (co)span of values (or indices).
 """
 function Base.get(X::Sheaf, span::Multispan{Ob,Hom,K}) where {Ob, Hom, K}
@@ -88,6 +91,7 @@ function Base.get(X::Sheaf, span::Multispan{Ob,Hom,K}) where {Ob, Hom, K}
         # that of the left match (they are touching the same apex)
         (1, _) => (only(left), 
                    only(filter(i -> codom(i) == codom(only(left)), right)))
+        # likewise for the right leg
         (_, 1) => (only(filter(i -> codom(i) == codom(only(right)), left)),
                    only(right)) 
         _ => error("need to flesh out more cases")
@@ -112,13 +116,24 @@ function Base.getindex(X::Sheaf, span::Multispan{Ob,Hom,K}) where {Ob,Hom,K}
   legs
 end
 
-# # TODO just use Cospan, no need for shapes
-function getindex!(X::Sheaf, val::Cospan) where Sheaf <: AbstractSheaf
+# get!(dtg1, Interval(1,3)) = 
+function Base.get!(X::Sheaf, idx::Interval{T}) where T
+    x = get(X, idx)
+    # validate the object: what level does it exist on?
+    level = length(idx)
+    span = Span(SIE(Interval(level), Interval(level-1,level)),
+         SIE(Interval(level), Interval(level, level+1)))
+    cospan = get(X, span)
+    
+    # J = cospan(In
+end
+
+function Base.get!(X::Sheaf, val::Multispan{Ob,Hom,K}) where {Ob,Hom,K}
   # get id of apex
-  apexids, the_apex = (incident(data(X), apex(val), :vidx), get(X, apex(val)))
+  apexids = incident(data(X), apex(val), :vidx)
   # get legs
-  legids, legs = @match incident(data(dtg), apexids, :tgt) begin
-      xs => (xs, getindex.(Ref(elabel(dtg)), xs[1]))
+  legids, legs = @match incident(data(X), apexids, :tgt) begin
+      xs => (xs, getindex.(Ref(elabel(X)), first(xs)))
     _ => nothing
   end
   legs
@@ -130,17 +145,23 @@ export getindex!
 
 # RESTRICTION
 
-struct Restriction{S<:AbstractSection,T<:AbstractSection} <: AbstractSection
-  src::S
-  tgt::T
-  function Restriction(src::S, tgt::T) where {S<:AbstractSection,T<:AbstractSection}
-      domain(tgt) → domain(src) || throw(RestrictionSectionError(src, tgt))
-      new{S,T}(src, tgt)
-  end
-  function Restriction(sheaf::X, f::Hom) where {X<:AbstractSheaf,Hom}
-    D, V = ob(sheaf), Graph 
-    new{X,D,V}(Section{X,D,V}.(Ref(sheaf), [codom(f), dom(f)])...)
-  end
+"""
+Restrictions are morphisms among sections of sheaves
+"""
+struct Restriction{S<:AbstractSection,T<:AbstractSection}
+    src::S
+    tgt::T
+    # if U -> V, then F(V) -> F(U)
+    # function Restriction(src::FV, tgt::FU) where {FU<:AbstractSection,FV<:AbstractSection}
+    #     @match (domain(src), domain(tgt)) begin
+
+    #     # domain(tgt) → domain(src) || throw(RestrictionSectionError(src, tgt))
+    #     new{FV, FU}(src, tgt)
+    # end
+    # function Restriction(sheaf::X, f::Hom) where {X<:AbstractSheaf,Hom}
+    #     D = ob(sheaf); V = Graph
+    #     new(Section.(Ref(sheaf), [codom(f), dom(f)])...)
+    # end
 end
 export Restriction
 
@@ -149,8 +170,8 @@ struct RestrictionSectionError{S<:AbstractSection,T<:AbstractSection} <: Excepti
     tgt::T
 end
 
-Base.show_error(io::IO, e::RestrictionSectionError) =
-    print(io, "There is not map from $(domain(tgt)) and $(domain(src))")
+# Base.show_error(io::IO, e::RestrictionSectionError) =
+#     print(io, "There is not map from $(domain(tgt)) and $(domain(src))")
 
 """    restrict(X::AbstractSheaf, s::Section, f::Hom) where Hom
 
@@ -173,5 +194,5 @@ struct ExceptionObjectNotInSite{T,S} <: Exception
   site::S
 end
 
-Base.show(io::IO, e::ExceptionObjectNotInSite) = print(io, "$(e.object) is not in $(e.site)")
+Base.showerror(io::IO, e::ExceptionObjectNotInSite) = print(io, "$(e.object) is not in $(e.site)")
 

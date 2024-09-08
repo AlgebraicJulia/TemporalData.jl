@@ -24,73 +24,73 @@ issite(::C) where {C<:Cat} = false
 abstract type AbstractCover{S} end
 
 function is_type_parameterized(cat)
-  @match cat begin
-    ::UnionAll => !isnothing(cat.var)
-    ::DataType => !isempty(cat.parameters)
-    _ => false
-  end
+    @match cat begin
+        ::UnionAll => !isnothing(cat.var)
+        ::DataType => !isempty(cat.parameters)
+        _ => false
+    end
 end
 
 function getcategory(cat::Symbol, params::AbstractArray, __module__=@__MODULE__)
-  if isdefined(__module__, cat)
-    category = getfield(__module__, cat)
-    is_type_parameterized(category) ? category{getfield.(Ref(__module__), params)...} : category
-  else
-    cat
-  end
+    if isdefined(__module__, cat)
+        category = getfield(__module__, cat)
+        is_type_parameterized(category) ? category{getfield.(Ref(__module__), params)...} : category
+    else
+        cat
+    end
 end
 
 function site_impl(head, body, __module__)
-  # parse head
-  (site, (cat, params)) = @matchast head quote
-    $S <: $C{$(T...)} => (S, (C, T))
-    $S <: $C => (S, (C, []))
-    $S => (S, (nothing, []))
-  end
-
-  # does site exist?
-  (category, is_create) = @cond begin
-    isdefined(__module__, site) => (getcategory(site, params,  __module__), false);
-    isdefined(__module__, cat) => (getcategory(cat, params, __module__), true);
-  end
-  Ob, Hom = ob(category), hom(category)
-  # TODO replace with catdata
+    # parse head
+    (site, (cat, params)) = @matchast head quote
+        $S <: $C{$(T...)} => (S, (C, T))
+        $S <: $C => (S, (C, []))
+        $S => (S, (nothing, []))
+    end
   
-  # substitute instances of Ob, Hom, Cov, and S in the block
-  substitute = @λ begin
-    s :: Symbol -> @match s begin
-      :Ob => Ob
-      :Hom => Hom
-      :Cov => Expr(:curly, :Cover, site)
-      :S => site
-      a => a
+    # does site exist?
+    (category, is_create) = @cond begin
+        isdefined(__module__, site) => (getcategory(site, params,  __module__), false);
+        isdefined(__module__, cat) => (getcategory(cat, params, __module__), true);
     end
-    e :: Expr -> @match e begin
-      Expr(:call, :Cover, args...) => Expr(:call, :Cover, Expr(:call, site), args...)
-      e => Expr(e.head, substitute.(e.args)...)
+    Ob, Hom = ob(category), hom(category)
+    # TODO replace with catdata
+    
+    # substitute instances of Ob, Hom, Cov, and S in the block
+    substitute = @λ begin
+        s :: Symbol -> @match s begin
+            :Ob => Ob
+            :Hom => Hom
+            :Cov => Expr(:curly, :Cover, site)
+            :S => site
+            a => a
+        end
+        e :: Expr -> @match e begin
+            Expr(:call, :Cover, args...) => Expr(:call, :Cover, Expr(:call, site), args...)
+            e => Expr(e.head, substitute.(e.args)...)
+        end
+        e :: LineNumberNode -> nothing
+        a -> a
     end
-    e :: LineNumberNode -> nothing
-    a -> a
-  end
-  defs = substitute(body)
-
-  # construct result block 
-  result = quote end
-  if is_create
-    push!(result.args, quote
-      struct $site <: $category end
-      issite(::$(site)) = true
-      category(::$(site)) = $category
-
-      ob(::$(site)) = ob(category($site()))
-      ob(::Type{$(site)}) = ob(category($site()))
-      hom(::$(site)) = hom(category($site()))
-      hom(::Type{$(site)}) = hom(category($site()))
-    end)
-  end
-  push!(result.args, quote $defs end)
-  #
-  return result
+    defs = substitute(body)
+  
+    # construct result block 
+    result = quote end
+    if is_create
+        push!(result.args, quote
+            struct $site <: $category end
+            issite(::$(site)) = true
+            category(::$(site)) = $category
+  
+            ob(::$(site)) = ob(category($site()))
+            ob(::Type{$(site)}) = ob(category($site()))
+            hom(::$(site)) = hom(category($site()))
+            hom(::Type{$(site)}) = hom(category($site()))
+        end)
+    end
+    push!(result.args, quote $defs end)
+    #
+    return result
 end
 
 """    @site
@@ -128,21 +128,23 @@ as well as yield
 ```
 """
 macro site(head, body)
-  site_impl(head, body, __module__) |> esc
+    site_impl(head, body, __module__) |> esc
 end
 
 macro site(head)
-  site_impl(head, quote end, __module__) |> esc
+    site_impl(head, quote end, __module__) |> esc
 end
   
 
 # error handling
 struct ExceptionObjectCategoryTypeMismatch <: Exception
-  T::DataType
-  C::DataType
+    T::DataType
+    C::DataType
 end
 
-Base.showerror(io::IO, e::ExceptionObjectCategoryTypeMismatch) = print(io, "type $T disagrees with object type for $C")
+function Base.showerror(io::IO, e::ExceptionObjectCategoryTypeMismatch)
+    print(io, "type $T disagrees with object type for $C")
+end
 
 # ## COVERS
 

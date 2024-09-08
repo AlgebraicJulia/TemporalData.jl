@@ -1,20 +1,56 @@
 # AlgebraicJulia dependencies
-using Revise
-using ACSets, ACSets.ADTs
+using ACSets
 using Catlab
 using TemporalData
 # other dependencies
 using MLStyle
 
+@present SchLGraph <: SchGraph begin
+  L::Ob
+  label::Hom(V,L)
+end
+
+@acset_type LGraph(SchLGraph, index=[:src,:tgt,:label]) <: AbstractGraph
+
+# use functorial data migration
+to_graph(g::LGraph) = begin
+  h = Graph(nparts(g,:V))
+  for e in edges(g)
+    add_edge!(h, g[e, :src], g[e,:tgt])
+  end
+  return h
+end
+
 # This demonstration will reproduce two examples of time-varying graphs from "Towards a Unified Theory of Time-varying Data." Let's instantiate a sheaf where graphs are indexed by discrete time intervals:
-dtg1 = Sheaf(DiscreteTime(), Graph);
+dtg1 = Sheaf(DiscreteTime(), LGraph);
+dtg2 = Sheaf(DiscreteTime(), LGraph);
 
 # We define a set of graphs using the @acset macro. 
-G0 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [2,3,4,1] end;
-G1 = @acset Graph begin V = 4; E = 4; src = [1,2,3,4]; tgt = [3,4,1,2] end;
-G2 = @acset Graph begin V = 4; E = 4; src = [1,1,4,4]; tgt = [2,3,2,3] end;
-G01 = @acset Graph begin V = 4; E = 0; src = []; tgt = [] end;
-G12 = @acset Graph begin V = 4; E = 0; src = []; tgt = [] end;
+G0 = @acset LGraph begin 
+    V = 4; E = 4; L = 4;
+    src = [1,2,3,4]; tgt = [2,3,4,1]; 
+    label = [1,2,3,4] 
+end
+G1 = @acset LGraph begin 
+    V = 4; E = 4; L = 4;
+    src = [1,2,3,4]; tgt = [3,4,1,2]; 
+    label = [1,2,3,4] 
+end
+G2 = @acset LGraph begin 
+    V = 4; E = 4; L = 4;
+    src = [1,1,4,4]; tgt = [2,3,2,3]; 
+    label = [1,2,3,4] 
+end
+G01 = @acset LGraph begin 
+    V = 4; E = 0; L = 4;
+    src = []; tgt = []; 
+    label = [1,2,3,4] 
+end
+G12 = @acset LGraph begin 
+    V = 4; E = 0; L = 4;
+    src = []; tgt = []; 
+    label = [1,2,3,4] 
+end
 
 # We can see from Figure 1.b that it is a persistent narrative. Let's construct the data by specifying homomorphisms between our duration-1 ("snapshots") and duration-1 data.
 hom01_0 = homomorphism(G01, G0);
@@ -30,12 +66,13 @@ spans1 = [span1, span2];
 add_data!(dtg1, spans1)
 # TODO there is a duplicate Interval(2, 2) added to the graph
 
-(i1, i2, i3) = map(x -> Interval(x), 1:3)
-i12 = Interval(1, 2); i13 = Interval(1, 3)
+(i1, i2, i3) = map(x -> Interval(x), 1:3);
+i12 = Interval(1, 2); i13 = Interval(1, 3);
 f112 = SIE(i1, i12); f212 = SIE(i2, i12);
 cospan1 = Cospan(f112, f212);
 
-# Let's verify that the values at times 1, 2, and 3 are the first, second, and third graphs
+# Let's verify that the values at times 1, 2, and 3 
+# are the first, second, and third graphs
 @assert only(get(dtg1, i1)) == G0
 # @test_broken only(get(dtg1, i2)) == G1
 @assert only(get(dtg1, i3)) == G2
@@ -45,6 +82,10 @@ cospan1 = Cospan(f112, f212);
 
 # should return the graph over Interval(1,2) 
 @assert only(get(dtg1, i12)) == G01
+
+# Now with the semantics of Sections. Sections are constructors which store the sheaf, the domain, and the value which lives over that domain.
+σ = U -> Section(dtg1, U)
+@assert only(value(σ(i1))) == G0
 
 # should return Any[] but ought to return nothing!
 get(dtg1, i13)
@@ -70,26 +111,25 @@ res = get(dtg1, middle)
 
 # get the "middle" on the intervals
 span1 = Span(SIE(i2, i12), SIE(i2, i23))
-res = get(dtg1, span1)
+result = get(dtg1, span1) # cospan
 
 # compute pullback
-pb = limit(res); # TODO
+pb = limit(result); # TODO
 
 # this should return Interval(1) and Interval(2)
-get.(Ref(dtg1), feet(span1)) 
+σ.(feet(span1)) 
 
 # this returns the objects lying over Interval(1)
-Section(dtg1, i1)
+σ(i1)
 
 # this returns the objects  
-Section(dtg1, SIE(i1, i12))
+σ(SIE(i1, i12))
 
 # # we want this to return the pullback of the cospan
 Section(dtg1, middle)
 
 # RESTRICTIONS
 
-σ = U -> Section(dtg1, SIE(i1, i12))
 hom1_12=SIE(i1,i12)
 
 # restriction holds σ → σ
