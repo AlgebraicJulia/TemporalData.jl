@@ -18,17 +18,17 @@ cosp2 = Cospan(f223, f323);
 @present SchLGraph <: SchGraph begin
   L::Ob
   label::Hom(V,L)
-end
+end;
 
 @acset_type LGraph(SchLGraph, index=[:src,:tgt,:label]) <: AbstractGraph
 
 # use functorial data migration
 to_graph(g::LGraph) = begin
-  h = Graph(nparts(g,:V))
-  for e in edges(g)
-    add_edge!(h, g[e, :src], g[e,:tgt])
-  end
-  return h
+    h = Graph(nparts(g,:V))
+    for e in edges(g)
+        add_edge!(h, g[e, :src], g[e,:tgt])
+    end
+    return h
 end
 
 # This demonstration will reproduce two examples of time-varying graphs from "Towards a Unified Theory of Time-varying Data." Let's instantiate a sheaf where graphs are indexed by discrete time intervals:

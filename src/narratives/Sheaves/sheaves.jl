@@ -202,7 +202,7 @@ function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, x::LOb) where {S,DOb,D
     end
 end
 
-# add i13.
+# given an element from the underlying data, 
 function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb) where {S,DOb,DHom,LOb,LHom}
     @match (X,i) begin
         IdExists(id) => id
@@ -213,7 +213,10 @@ function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb) where {S,DOb,DHom,LOb,
             span = Span(SIE(cut, Interval(bot(cut)-1, bot(cut))),
                         SIE(cut, Interval(bot(cut), top(cut)+1)))
             labelcospan = get(X, span)
-            add_data!(X, cover, limit(labelcospan).cone)
+            # TODO we need to specify how this limit works. right
+            # now we get a 16 vertex graph for two 4 vertex graphs
+            labelcospan
+            # add_data!(X, cover, limit(labelcospan).cone)
         end
     end
 end
@@ -231,11 +234,11 @@ function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::Multicospan, x::Multispan) 
     @match (X, i) begin
         _ => begin
             apx=add_data!(X, apex(i), apex(x))
-            vs = map(zip(feet(i), feet(x))) do (_i, _x)
-                add_data!(X, _i, _x)
+            vs = map(zip(feet(i), feet(x))) do (j, y)
+                add_data!(X, j, y)
             end
-            es = map(zip(legs(i), legs(x))) do (_i, _x)
-                add_data!(X, _i, _x)
+            es = map(zip(legs(i), legs(x))) do (j, y)
+                add_data!(X, j, y)
             end
             ComponentArray(V=(apex=apx,feet=(left=vs[1], right=vs[2])),
                            E=(left=es[1], right=es[2]))
@@ -247,11 +250,11 @@ function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::Multispan, x::Multicospan) 
     @match (X, i) begin
         _ => begin
             apx=add_data!(X, apex(i), apex(x))
-            vs = map(zip(feet(i), feet(x))) do (_i, _x)
-                add_data!(X, _i, _x)
+            vs = map(zip(feet(i), feet(x))) do (j, y)
+                add_data!(X, j, y)
             end
-            es = map(zip(legs(i), legs(x))) do (_i, _x)
-                add_data!(X, _i, _x)
+            es = map(zip(legs(i), legs(x))) do (j, y)
+                add_data!(X, j, y)
             end
             ComponentArray(V=(apex=apx,feet=(left=vs[1], right=vs[2])),
                            E=(left=es[1], right=es[2]))

@@ -57,7 +57,7 @@ function site_impl(head, body, __module__)
     # TODO replace with catdata
     
     # substitute instances of Ob, Hom, Cov, and S in the block
-    substitute = @λ begin
+    sub = @λ begin
         s :: Symbol -> @match s begin
             :Ob => Ob
             :Hom => Hom
@@ -65,14 +65,15 @@ function site_impl(head, body, __module__)
             :S => site
             a => a
         end
+        # TODO this does not need another match stmt
         e :: Expr -> @match e begin
-            Expr(:call, :Cover, args...) => Expr(:call, :Cover, Expr(:call, site), args...)
-            e => Expr(e.head, substitute.(e.args)...)
+            Expr(:call, :Cover, args...) => Expr(:call, :Cover, site, sub.(args)...)
+            e => Expr(e.head, sub.(e.args)...)
         end
         e :: LineNumberNode -> nothing
         a -> a
     end
-    defs = substitute(body)
+    defs = sub(body)
   
     # construct result block 
     result = quote end
@@ -154,17 +155,21 @@ category(U::AbstractCover{S}) where S = category(S)
 
 """ Every cover is a cospan satisfying a "covering" condition defined by the coverage (i.e., the site) """
 struct Cover{S} <: AbstractCover{S}
-  cospan::Multicospan
-  #
-  function Cover(::S, cospan::Multicospan) where S
-    apex(cospan) isa ob(S) || error("$apex is not an object of the site $S")
-    feet(cospan) isa AbstractVector{ob(S)} || error("$(typeof(feet)) are not object of the site $C")
+    cospan::Multicospan
     #
-    new{S}(cospan)
-  end
-  function Cover(::S, objects::AbstractVector) where S
-    new{S}(Cospan(objects...))
-  end
+    function Cover(::S, cospan::Multicospan) where S
+        apex(cospan) isa ob(S) || error("$apex is not an object of the site $S")
+        feet(cospan) isa AbstractVector{ob(S)} || error("$(typeof(feet)) are not object of the site $C")
+        #
+        new{S}(cospan)
+    end
+    function Cover(::S, objects::AbstractVector) where S
+        new{S}(Cospan(objects...))
+    end
+    function Cover(::S, objects...) where S
+        new{S}(Cospan(objects...))
+    end
+    # TODO this returns type Cover{DataType}
 end
 # TODO what is a trivial cover in a site?
 
