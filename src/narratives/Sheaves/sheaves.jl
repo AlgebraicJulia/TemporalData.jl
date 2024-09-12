@@ -215,8 +215,8 @@ function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb) where {S,DOb,DHom,LOb,
             labelcospan = get(X, span)
             # TODO we need to specify how this limit works. right
             # now we get a 16 vertex graph for two 4 vertex graphs
-            labelcospan
-            # add_data!(X, cover, limit(labelcospan).cone)
+            # labelcospan
+            add_data!(X, cover, limit(labelcospan).cone)
         end
     end
 end
@@ -298,6 +298,5 @@ function add_data!(X::Sheaf, spans::AbstractArray{Multispan{Ob,Hom,K}}) where {O
     end
 end
 export add_data!
-
 # The Sheaf knows about the Functor, and the functor knows about the Category.
 # equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
