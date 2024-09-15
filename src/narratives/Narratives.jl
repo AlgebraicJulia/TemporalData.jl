@@ -10,6 +10,4 @@ include("dataconsumption/DataConsumption.jl")
 @reexport using .Sheaves
 @reexport using .DataConsumption
 
-abstract type Narrative end
-
 end

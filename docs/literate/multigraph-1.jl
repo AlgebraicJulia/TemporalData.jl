@@ -9,7 +9,7 @@ Typing = @acset Graph begin
     E=3
     src=[1,1,1]
     tgt=[2,1,1]
-end
+end;
 # (2,3)↺V_1 --1--> V_2
 TypeSchema, _, _ = CatElements.presentation(elements(Typing))
 #
@@ -17,11 +17,13 @@ TypeSchema, _, _ = CatElements.presentation(elements(Typing))
 #
 sheaf = Sheaf(DiscreteTime(), KnowledgeGraph)
 
+# time
 (i1, i2, i3) = map(x -> Interval(x), 1:3);
 i12 = Interval(1, 2); i23 = Interval(2, 3); i13 = Interval(1, 3);
 f112 = SIE(i1, i12); f212 = SIE(i2, i12); f223 = SIE(i2, i23); f323 = SIE(i3, i23);
 cosp1 = Cospan(codom(f112), f112, f212); cosp2 = Cospan(codom(f223), f223, f323);
 
+# ...time 1
 g1 = @acset KnowledgeGraph begin
     # ...
     V_1=3
