@@ -102,6 +102,7 @@ function add_data!(X::Sheaf{S,Ob,Hom,VOb,VHom}, dv::Tuple{Ob,VOb}) where {S,Ob,H
     id = X.data.subparts.vidx.m
     add_part!(X, :V, vidx=dv[1], vlabel=dv[2])
 end
+# FIXME
 
 function add_data!(X::Sheaf{S,Ob,Hom,VOb,VHom},
                    dv::Tuple{Hom,VHom}) where {S,Ob,Hom,VOb,VHom}
@@ -200,6 +201,12 @@ function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, x::LOb) where {S,DOb,D
         IdExists(id) => id
         _ => add_part!(X, :V, vidx=i, vlabel=x)
     end
+end
+
+# if the ID exists, then return it. Otherwise, add the (i=>Slice(x)) pair.
+# TODO add a Slice
+function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, x::Slice{T}) where {S,T,DOb,DHom,LOb,LHom}
+    x.apex.slice
 end
 
 # given an element from the underlying data, 
