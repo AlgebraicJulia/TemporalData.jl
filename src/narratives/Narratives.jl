@@ -4,18 +4,10 @@ using Catlab
 
 using Reexport
 
-include("SheafSite.jl")
+include("Sheaves/Sheaves.jl")
+include("dataconsumption/DataConsumption.jl")
 
-@reexport using .SheafSite
-
-abstract type Narrative end
-
-struct CumulativeNarrative <: Narrative
-  cospans::Vector{Cospan}
-end
-
-struct PersistentNarrative <: Narrative
-  spans::Vector{Span}
-end
+@reexport using .Sheaves
+@reexport using .DataConsumption
 
 end

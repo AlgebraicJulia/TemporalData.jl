@@ -11,8 +11,9 @@ import Catlab.CategoricalAlgebra: legs, apex, feet, colimit, limit
 using MLStyle
 using MLStyle.Modules.AST
 using MLStyle.Modules.Cond
-using Reexport
 import Base: (≤)
+
+using Reexport
 
 include("IntervalCategory.jl")
 
@@ -24,67 +25,74 @@ issite(::C) where {C<:Cat} = false
 abstract type AbstractCover{S} end
 
 function is_type_parameterized(cat)
-  @match cat begin
-    ::UnionAll => !isnothing(cat.var)
-    ::DataType => !isempty(cat.parameters)
-    _ => false
-  end
+    @match cat begin
+        ::UnionAll => !isnothing(cat.var)
+        ::DataType => !isempty(cat.parameters)
+        _ => false
+    end
 end
 
 function getcategory(cat::Symbol, params::AbstractArray, __module__=@__MODULE__)
-  if isdefined(__module__, cat)
-    category = getfield(__module__, cat)
-    is_type_parameterized(category) ? category{getfield.(Ref(__module__), params)...} : category
-  else
-    cat
-  end
+    if isdefined(__module__, cat)
+        category = getfield(__module__, cat)
+        is_type_parameterized(category) ? category{getfield.(Ref(__module__), params)...} : category
+    else
+        cat
+    end
 end
 
 function site_impl(head, body, __module__)
-  # parse head
-  (site, (cat, params)) = @matchast head quote
-    $S <: $C{$(T...)} => (S, (C, T))
-    $S <: $C => (S, (C, []))
-    $S => (S, (nothing, []))
-  end
-
-  # does site exist?
-  # TODO redundant check
-  category = @cond begin
-    isdefined(__module__, site) => getcategory(site, params,  __module__);
-    isdefined(__module__, cat) => getcategory(cat, params, __module__);
-  end
-  Ob, Hom = ob(category), hom(category)
+    # parse head
+    (site, (cat, params)) = @matchast head quote
+        $S <: $C{$(T...)} => (S, (C, T))
+        $S <: $C => (S, (C, []))
+        $S => (S, (nothing, []))
+    end
+    
+    # does site exist?
+    (category, is_create) = @cond begin
+        isdefined(__module__, site) => (getcategory(site, params,  __module__), false);
+        isdefined(__module__, cat) => (getcategory(cat, params, __module__), true);
+    end
+    Ob, Hom = ob(category), hom(category)
+    # TODO replace with catdata
+    
+    # substitute instances of Ob, Hom, Cov, and S in the block
+    sub = @λ begin
+        s :: Symbol -> @match s begin
+            :Ob => Ob
+            :Hom => Hom
+            :Cov => Expr(:curly, :Cover, site)
+            :S => site
+            a => a
+        end
+        # TODO this does not need another match stmt
+        e :: Expr -> @match e begin
+            Expr(:call, :Cover, args...) => Expr(:call, :Cover, site, sub.(args)...)
+            e => Expr(e.head, sub.(e.args)...)
+        end
+        e :: LineNumberNode -> nothing
+        a -> a
+    end
+    defs = sub(body)
   
-  # substitute instances of Ob, Hom, Cov, and S in the block
-  substitute = @λ begin
-    s :: Symbol -> @match s begin
-      :Ob => Ob
-      :Hom => Hom
-      :Cov => Expr(:curly, :Cover, site)
-      :S => site
-      a => a
+    # construct result block 
+    result = quote end
+    if is_create
+        push!(result.args, quote
+            struct $site <: $category end
+            issite(::$(site)) = true
+            category(::$(site)) = $category
+  
+            ob(::$(site)) = ob(category($site()))
+            ob(::Type{$(site)}) = ob(category($site()))
+            hom(::$(site)) = hom(category($site()))
+            hom(::Type{$(site)}) = hom(category($site()))
+        end)
     end
-    e :: Expr -> @match e begin
-      Expr(:call, :Cover, args...) => Expr(:call, :Cover, Expr(:call, site), args...)
-      e => Expr(e.head, substitute.(e.args)...)
-    end
-    e :: LineNumberNode -> nothing
-    a -> a
-  end
-  defs = substitute(body)
-
-  # construct result block 
-  result = quote end
-  if !isdefined(__module__, site)
-    push!(result.args, quote
-      struct $site <: $category end
-      issite(::$(site)) = true
-      category(::$(site)) = $category
-    end)
-  end
-  push!(result.args, quote $defs end)
-  return result
+    push!(result.args, quote $defs end)
+    #
+    return result
 end
 
 """    @site
@@ -122,21 +130,23 @@ as well as yield
 ```
 """
 macro site(head, body)
-  site_impl(head, body, __module__) |> esc
+    site_impl(head, body, __module__) |> esc
 end
 
 macro site(head)
-  site_impl(head, quote end, __module__) |> esc
+    site_impl(head, quote end, __module__) |> esc
 end
   
 
 # error handling
 struct ExceptionObjectCategoryTypeMismatch <: Exception
-  T::DataType
-  C::DataType
+    T::DataType
+    C::DataType
 end
 
-Base.showerror(io::IO, e::ExceptionObjectCategoryTypeMismatch) = print(io, "type $T disagrees with object type for $C")
+function Base.showerror(io::IO, e::ExceptionObjectCategoryTypeMismatch)
+    print(io, "type $T disagrees with object type for $C")
+end
 
 # ## COVERS
 
@@ -146,17 +156,21 @@ category(U::AbstractCover{S}) where S = category(S)
 
 """ Every cover is a cospan satisfying a "covering" condition defined by the coverage (i.e., the site) """
 struct Cover{S} <: AbstractCover{S}
-  cospan::Multicospan
-  #
-  function Cover(::S, cospan::Multicospan) where S
-    apex(cospan) isa ob(S) || error("$apex is not an object of the site $S")
-    feet(cospan) isa AbstractVector{ob(S)} || error("$(typeof(feet)) are not object of the site $C")
+    cospan::Multicospan
     #
-    new{S}(cospan)
-  end
-  function Cover(::S, objects::AbstractVector) where S
-    new{S}(Cospan(objects...))
-  end
+    function Cover(::S, cospan::Multicospan) where S
+        apex(cospan) isa ob(S) || error("$apex is not an object of the site $S")
+        feet(cospan) isa AbstractVector{ob(S)} || error("$(typeof(feet)) are not object of the site $C")
+        #
+        new{S}(cospan)
+    end
+    function Cover(::S, objects::AbstractVector) where S
+        new{S}(Cospan(objects...))
+    end
+    function Cover(::S, objects...) where S
+        new{S}(Cospan(objects...))
+    end
+    # TODO this returns type Cover{DataType}
 end
 # TODO what is a trivial cover in a site?
 
@@ -227,74 +241,6 @@ covers(U::PartitionCover{S,T,E}) where {E,T,S} = minimum(cuts(U)) ≤ bot(apex(U
 function isrefinementof(V::A, U::A) where {E,T,S,A<:PartitionCover{S,T,E}}
   (V → U) && (cuts(U) == cuts(V)) || !any(cut -> bot(apex(V)) < cut < top(apex(V)), cuts(U))
 end
-
-## REFINEMENT ON JOHNSTONE SITE
-###############################
-
-#""" does the apex of a cover admit a map into the apex of the other """
-#(→)(V::Cover{S}, U::Cover{S}) where {C,S<:Site{C}} = apex(V) ⊆ apex(U)
-
-#""" checks that every foot of V is included into a foot of U """
-#function isrefinementof(V::Cover{S}, U::Cover{S}) where {C,S<:JohnstoneCoverage{C}}
-#  (V → U) && any(v -> any(u -> v ⊆ u, feet(U)), feet(V)) 
-#end
-
-#"""   refine(U::Cover{S}, f::Hom) where {H,C,S<:JohnstoneCoverage{C}} 
-
-#Refines a Cover over U along a morphism g: V → U by a component-wise pullback of U. Returns a new Cover over V.
-#"""
-#function refine(U::Cover{S}, g::Hom) where {Hom,C,S<:JohnstoneCoverage{C}}
-#  # f isa homs(S) || throw(ExceptionHomNotInSite{Hom, S}(f, S))
-#  codom(g) == apex(U) || throw(ExceptionCodomApex{Hom, S}(S, g, U))
- 
-#  # TODO this breaks generality by assuming discrete time, SIE morphism
-#  out = SIE.(convert(Vector{Interval{Int}}, filter(!isnothing, pullback.(legs(U), Ref(g)))), Ref(dom(g)))
-#  @match out begin
-#    [x] && if length(out) == 1 end => Cover(S(), SIE.(trivial_cut(dom(x)), Ref(dom(g))))
-#    _ => Cover(S(), out)
-#  end
-#end
-
-#""" refine(U::Cover{S}, V::Cover{S}) where {C,S<:JohnstoneCoverage{C}}
-
-#Example:
-# - covering family: f₁: [1,3] --> [1,7] <-- [3,6] :f₂\n
-# - arbitrary map with same codomain g: [5,7] -> [1,7]\n
-# - covering family h₁: [5,6] --> [5,7] <-- [6,7] :h₂
-
-#"""
-#function refine(U::Cover{S}, V::Cover{S}) where {C, S<:JohnstoneCoverage{C}}
-#  V ≤ U || error("$V is not a refinement of $U")
-#  out = map(legs(U)) do f
-#    SIE(pullback(f, g), codom(f))
-#  end
-#  Cover(S(), Cospan(out...))
-#end
-# TODO need to 
-#   1) fill in missing opens
-#   2) fix error in homs. pertaining to generic versus parametric def of cat
-
-## ALGORITHMS
-
-# function check_refinement_axiom(coverings::Vector{Cover{S}}) where S
-#   cfs = coveringfamilies
-#   cond(k::Interval) = cfs[top(k)] ≤ cfs[bot(k)]
-#   # # XXX unhappy with while loop
-#   n = length(cfs)
-#   out=let idx=1, count=0, J=jsl(n), refines=[]
-#     while count ≤ n && idx ≤ n 
-#       if cond(J[idx])
-#         push!(refines, (J[idx], true))
-#         count += 1
-#       else
-#         push!(refines, (J[idx], false))
-#       end
-#       idx += 1
-#     end
-#   refines
-#   end
-#   return out
-# end
 
 # exceptions
 struct ExceptionJohnstoneCover <: Exception end

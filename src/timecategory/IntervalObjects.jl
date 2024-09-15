@@ -5,7 +5,7 @@ module IntervalObjects
 # """
 # module IntervalObjects
 
-export Interval, τ, isembedded, dom, codom, bot, top, downset, joinsemilattice, lowertriangular, isdiagonal, ∩, ∪, ∂
+export Interval, τ, isembedded, dom, codom, bot, top, downset, joinsemilattice, lowertriangular, isdiagonal, ∩, ∪, ∂, lower
 
 # Base
 import Base: min, max, (+), (-), (≤), (≥), (<), (>), (<<), (>>), (∪), (∩), (⊆), (⊇), (∈), length, range
@@ -32,15 +32,23 @@ Base.showerror(io::IO, e::ExceptionInterval) = print(io, "Malformed interval: th
 Intervals are important constructions in many mathematical settings, but for simplicity today we implement them as ordered tuples representing closed intervals.
 """
 struct Interval{T <: Number}
-  bot::T
-  top::T
-
-  function Interval(bot::T, top::T) where {T<:Number}
-    bot ≤ top ? new{T}(bot, top) : throw(ExceptionInterval(bot, top))
-  end
-  function Interval(bot::T) where {T<:Number}
-    Interval(bot, bot)
-  end
+    bot::T
+    top::T
+    function Interval{T}(bot::T, top::T) where {T<:Number}
+        new{T}(bot, top)
+    end
+    function Interval{T}(bot::T) where {T<:Number}
+        new{T}(bot, bot)
+    end
+    function Interval(bot::T, top::T) where {T<:Number}
+        bot ≤ top ? new{T}(bot, top) : throw(ExceptionInterval(bot, top))
+    end
+    function Interval(bot::T) where {T<:Number}
+        new{T}(bot, bot)
+    end
+    function Interval(range::UnitRange{T}) where {T<:Number}
+        new{I}(first(range), last(range))
+    end
 end
 
 Base.show(io::IO, i::Interval) = print(io, "[$(i.bot), $(i.top)]")
@@ -55,8 +63,9 @@ range(i::Interval{Int}) = bot(i):top(i)
 
 # boundary of interval
 ∂(i::Interval) = (bot(i), top(i))
+export ∂
 
-lower(i::Interval) = isdiagonal(i) ? bot(i) : i
+lower(i::Interval) = isdiagonal(i) ? bot(i) : ∂(i)
 
 # geometry
 Base.length(i::Interval) = abs(top(i) - bot(i))
