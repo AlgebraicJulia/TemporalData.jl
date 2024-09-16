@@ -203,12 +203,6 @@ function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, x::LOb) where {S,DOb,D
     end
 end
 
-# if the ID exists, then return it. Otherwise, add the (i=>Slice(x)) pair.
-# TODO add a Slice
-function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, x::Slice{T}) where {S,T,DOb,DHom,LOb,LHom}
-    x.apex.slice
-end
-
 # given an element from the underlying data, 
 function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb) where {S,DOb,DHom,LOb,LHom}
     @match (X,i) begin

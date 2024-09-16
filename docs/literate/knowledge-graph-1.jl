@@ -25,7 +25,7 @@ cosp1 = Cospan(codom(f112), f112, f212); cosp2 = Cospan(codom(f223), f223, f323)
 
 # ...time 1
 g1 = @acset KnowledgeGraph begin
-    # ...
+    # people
     V_1=3
     # jobs
     V_2=2
@@ -68,7 +68,7 @@ g3 = @acset KnowledgeGraph begin
     src_E_1=[1,2,3] # person
     tgt_E_1=[2,2,1] # job
     # love
-    E_2=1
+    E_2=2
     src_E_2=[1,2] # person loves
     tgt_E_2=[2,3] # person
     # despises
@@ -98,9 +98,9 @@ g23 = @acset KnowledgeGraph begin
     # people, jobs
     V_1=3; V_2=2;
     # job-having
-    E_1=2
-    src_E_1=[1,3]
-    tgt_E_1=[2,1]
+    E_1=3
+    src_E_1=[1,2,3] # person
+    tgt_E_1=[2,2,1]
     # love
     E_2=1
     src_E_2=[1]
@@ -115,7 +115,7 @@ end
 hom12_1=homomorphism(g12,g1,monic=true)
 hom12_2=homomorphism(g12,g2,monic=true)
 hom23_2=homomorphism(g23,g2,monic=true)
-hom23_3=homomorphism(g23,g3)
+hom23_3=homomorphism(g23,g3,monic=true)
 
 # constructing spans
 span1=Span(hom12_1,hom12_2);
