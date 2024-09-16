@@ -62,10 +62,10 @@ G12 = @acset LGraph begin
 end
 
 # We can see from Figure 1.b that it is a persistent narrative. Let's construct the data by specifying homomorphisms between our duration-1 ("snapshots") and duration-1 data.
-hom01_0 = homomorphism(G01, G0);
-hom01_1 = homomorphism(G01, G1);
-hom12_1 = homomorphism(G12, G1);
-hom12_2 = homomorphism(G12, G2);
+hom01_0 = homomorphisms(G01, G0);
+hom01_1 = homomorphisms(G01, G1);
+hom12_1 = homomorphisms(G12, G1);
+hom12_2 = homomorphisms(G12, G2);
 
 # These assemble into a vector of Spans nicely
 span1 = Span(hom01_0, hom01_1);

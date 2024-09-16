@@ -34,30 +34,49 @@ values(t::UpdateStatement) = @match t begin
     _ => nothing
 end
 
-TimedStatement(Add(Statement(:V, [])), 1)
-
 @as_record struct TimedStatement{Time} <: AbstractACSetSpec
     s::UpdateStatement
     t::Time
 end
 
-function Base.show(io::IO, ts::TimedStatement{Time}) where Time 
+function Base.show(io::IO, ts::TimedStatement{Time}) where Time
+    print(io, "$(ts.s)")
+end
 
 values(ts::TimedStatement{T}) where T = values(ts.s)
+
+TimedStatement(Add(Statement(:V, [])), 1)
+
+""" adding data """
+function add_data!(X::Sheaf, ts::TimedStatement{Time}) where Time
+    @match ts begin
+        TimedStatement(s::Add, t) => add_data!(X, t, s)
+        _ => 0
+    end
+end
+
+""" removing data """
+function remove_data!(X::Sheaf, ts::TimedStatement{Time}) where Time
+    @match ts begin
+        TimedStatement(s::Remove, t) => remove_data!(X, t, s)
+        _ => 0
+    end
+end
+
+""" merging data """
+function merge_data!(X::Sheaf, ts::TimedStatement{Time}) where Time
+    @match ts begin
+        TimedStatement(s::Merge, t) => t
+        _ => 0
+    end
+end
 
 @as_record struct ACSetSpecStream <: AbstractACSetSpec
     acstype::Union{Symbol,Expr}
     body::Vector{TimedStatement}
 end
 
-function add_data!(ts::TimedStatement{Time}) where Time
-    @match ts begin
-        TimedStatement(::Add, _) => 1
-        _ => 0
-    end
-end
-
-#
+#####################################
 
 @data TimedStatement <: AbstractACSetSpec begin
     Add(s::Statement, t::Union{Time, Arrow{Time}})

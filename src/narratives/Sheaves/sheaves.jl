@@ -96,32 +96,6 @@ end
 add_part!(X::Sheaf, kw...) = add_part!(data(X), kw...)
 export add_part!
 
-# returns the IDs
-function add_data!(X::Sheaf{S,Ob,Hom,VOb,VHom}, dv::Tuple{Ob,VOb}) where {S,Ob,Hom,VOb,VHom}
-    # check if it exists
-    id = X.data.subparts.vidx.m
-    add_part!(X, :V, vidx=dv[1], vlabel=dv[2])
-end
-# FIXME
-
-function add_data!(X::Sheaf{S,Ob,Hom,VOb,VHom},
-                   dv::Tuple{Hom,VHom}) where {S,Ob,Hom,VOb,VHom}
-    # get ID
-    map(∂(first(dv))) do (bot, top)
-        filter(x -> x[2] == first(dv), X.data.subparts.vidx.m)
-    end
-    id_obs = filter(x->x[2]==fv[1], X.data.subparts.vidx.m)
-    add_part!(X, :E, eidx=dv[1], elabel=dv[2], src=0, tgt=0)
-end
-
-# function add_data!(X::Sheaf{S,Ob,Hom,VOb,VHom},
-#                     dv::Tuple{Multispan{Ob,Hom,K}, 
-#                               Multicospan{VOb,VHom,L}}) where {S,Ob,Hom,VOb,VHom,K,L}
-#     map(dv) do (span, cospan)
-#         ...
-#     end
-# end
-
 # TODO we're only checking if the underlying interval exists. This is not quite the spirit of presheaves, where a set of values is parameterized by the underlying object.
 
 function fetchid(X::Sheaf{S,DOb,DHom,LOb,LHom}, x::DOb) where {S,DOb,DHom,LOb,LHom}
@@ -154,16 +128,7 @@ end
 
 export fetchid, checkid
 
-# @active IdExists(X) let out=fetchid(X[1],X[2]); out === nothing ? out : Some(out) end
-
 @active IdExists(X) begin checkid(X[1], X[2]) end
-
-# @active IdExists(X) begin
-#     @match checkid(X[1], X[2]) begin
-#         ::Nothing => nothing
-#         x => Some(x)
-#     end
-# end
 
 # TODO I'd prefer to output a labeled graph so the shape is preserved
 # TODO ACSet should define queries
@@ -181,17 +146,6 @@ export fetchid, checkid
         _ => nothing
     end
 end
-
-# @active Fetch(X) begin
-#     @match X[2] begin
-#         x::StrictIntervalEmbedding => Some([fetchid(X[1], dom(x)), fetchid(X[1], codom(x))])
-#         x::Multicospan => Some(ComponentArray(
-#             V=(apex=fetchid(X[1], apex(x)),
-#                feet=(left=fetchid(X[1], feet(x)[1]), right=fetchid(X[1], feet(x)[2]))),
-#             E=(left=fetchid(X[1], legs(x)[1]), right=fetchid(X[1], legs(x)[2]))))
-#         _ => nothing
-#     end
-# end
 
 export IdExists, Fetch
 
@@ -302,4 +256,40 @@ end
 export add_data!
 # The Sheaf knows about the Functor, and the functor knows about the Category.
 # equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
+
+function remove_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, cascading=false) where {S,DOb,DHom,LOb,LHom}
+    @match (X, i) begin
+        IdExists(id) => if cascading
+            cascading_rem_parts!(data(X), DOb, id)
+        else
+            rem_parts!(data(X), DOb, id)
+        end
+        _ => error("$i")
+    end
+end
+
+function remove_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::LOb, cascading=false) where {S,DOb,DHom,LOb,LHom}
+    @match (X, i) begin
+        IdExists(id) => if cascading
+            cascading_rem_parts!(data(X), LOb, id)
+        else
+            rem_parts!(data(X), LOb, id)
+        end
+        _ => error("$i")
+    end
+end
+
+function remove_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, x::LOb) where {S,DOb,DHom,LOb,LHom}
+    @match (X, i) begin
+        IdExists(id) => id
+        _ => error("$i is not found")
+    end
+end
+
+function remove_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DHom, x::DHom) where {S,DOb,DHom,LOb,LHom}
+    @match (X, i) begin
+        IdExists(id) => id
+        _ => error("$i is not found")
+    end
+end
 
