@@ -172,19 +172,6 @@ function Base.show(io::IO, span::Multispan{Interval{T}, SIE{T}, K}) where {T,K}
     print(io, "Span:\n    $head   \n   ╱      ╲\n$left  $right")
 end
 
-
-# TODO
-# function Base.show(io::IO, cospans::Vector{Multicospan{Interval{T}, SIE{T}, K}}) where {T,K} end
-
-
-"""   cut(i::Interval{T}, p::T)::Vector{Interval} where {T<:Number}
-
-If p ∈ i, then we return the two intervals which cover it
-"""
-cut(i::Interval{T}, p::T) where T = p ∈ i ? ObjectPair(Interval(bot(i), p), Interval(p, top(i))) : error("Need exception type")
-
-trivial_cut(i::Interval{T}) where T = cut(i, bot(i))
-
 # categorical algebra
 
 """ Limit of two intervals is their meet, which is their intersection """
