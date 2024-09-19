@@ -19,7 +19,7 @@ PrettyTables = "08abe8d2-0d0c-5749-adfa-8a2ac140af0d"
 Query = "1a8c2f83-1ff3-5112-b086-8aa67b057ba1"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Reexport = "189a3867-3050-52da-a836-e630ba90ab69"
-Revise = "295af30f-e4ad-537b-8983-00126c2a3abe"
+StructuredDecompositions = "ba32925c-6e4c-4640-bed9-b00febeea19a"
 Transducers = "28d57a85-8fef-5791-bfe6-a80928e7c999"
 
 [compat]
