@@ -203,12 +203,6 @@ function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, x::LOb) where {S,DOb,D
     end
 end
 
-# if the ID exists, then return it. Otherwise, add the (i=>Slice(x)) pair.
-# TODO add a Slice
-function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, x::Slice{T}) where {S,T,DOb,DHom,LOb,LHom}
-    x.apex.slice
-end
-
 # given an element from the underlying data, 
 function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb) where {S,DOb,DHom,LOb,LHom}
     @match (X,i) begin
@@ -233,6 +227,7 @@ function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DHom, x::LHom) where {S,DOb
     @match (X, i) begin
         IdExists(id) => id 
         Fetch([src,tgt]) => add_part!(X, :E, eidx=i, elabel=x, src=only(src), tgt=only(tgt))
+        _ => error("Error adding $i and $x: Maybe the source and target do not exist!")
     end
 end
 
@@ -307,3 +302,4 @@ end
 export add_data!
 # The Sheaf knows about the Functor, and the functor knows about the Category.
 # equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
+
