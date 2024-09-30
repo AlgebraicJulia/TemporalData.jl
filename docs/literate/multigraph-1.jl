@@ -115,7 +115,7 @@ end
 hom12_1=homomorphism(g12,g1,monic=true)
 hom12_2=homomorphism(g12,g2,monic=true)
 hom23_2=homomorphism(g23,g2,monic=true)
-hom23_3=homomorphism(g23,g3)
+hom23_3=homomorphism(g23,g3,monic=true)
 
 # constructing spans
 span1=Span(hom12_1,hom12_2);
