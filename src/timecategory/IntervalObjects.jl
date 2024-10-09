@@ -35,7 +35,7 @@ struct Interval{T <: Number}
     bot::T
     top::T
     function Interval{T}(bot::T, top::T) where {T<:Number}
-        new{T}(bot, top)
+        bot ≤ top ? new{T}(bot, top) : throw(ExceptionInterval(bot, top))
     end
     function Interval{T}(bot::T) where {T<:Number}
         new{T}(bot, bot)
@@ -50,6 +50,10 @@ struct Interval{T <: Number}
         new{I}(first(range), last(range))
     end
 end
+
+Interval{Int}(x::Rational) = Interval(Int(floor(x)), Int(ceil(x)))
+Interval{Int}(x::Float32) = Interval(Int(floor(x)), Int(ceil(x)))
+Interval{Int}(x::Float64) = Interval(Int(floor(x)), Int(ceil(x)))
 
 Base.show(io::IO, i::Interval) = print(io, "[$(i.bot), $(i.top)]")
 Base.broadcastable(i::Interval) = Ref(i)

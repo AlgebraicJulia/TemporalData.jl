@@ -216,8 +216,9 @@ end
 # LOAD MODULES
 
 include("DataGraphs.jl")
+include("DataStreams.jl")
 
 @reexport using .DataGraphs
-
+@reexport using .DataStreams
 
 end

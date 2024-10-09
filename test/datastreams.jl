@@ -5,25 +5,27 @@ using TemporalData
 X = Sheaf(DiscreteTime(), Graph);
 
 x = @acset Graph begin
-    V=2
-    E=3
-    src=[1,1,1]
-    tgt=[2,1,1]
+    V=2; E=3
+    src=[1,1,1]; tgt=[2,1,1]
 end;
-f,_=homomorphisms(x,x);
+f,fs...=homomorphisms(x,x);
 
+execute!(X, Add(Statement(:V, [Value(missing)])), 1)
+execute!(X, Add(Statement(:V, [Value(x)])), 1)
+
+insert!(X, Interval(1), x)
+insert!(X, Interval(1,2), x)
+insert!(X, SIE(Interval(1),Interval(1,2)), f)
+
+
+# construct a stream of statements
 stream=ACSetSpecStream(:A,
-    [Add(Statement(:V, [Value(x)]), 1)
-    ,Add(Statement(:V, [Value(x)]), 2)
-    ,Add(Statement(:V, [Value(x)]), 3)
-    ,Add(Statement(:V, [Value(x)]), [1,2])
-    ,Add(Statement(:V, [Value(x)]), [2,3])
-    ,Add(Statement(:E, [Value(f)]), 1 → [1,2])
-    ,Add(Statement(:E, [Value(f)]), 2 → [1,2])
-    ,Add(Statement(:E, [Value(f)]), 2 → [2,3])
-    ,Add(Statement(:E, [Value(f)]), 3 → [2,3])
-    ,Add(Statement(:V, [Value(x)]), [1,3]) # will missing data be computed?
-   ]);
-
+    [TimedStatement(Add(Statement(:V, [Value(x)])), 1),
+     TimedStatement(Add(Statement(:V, [Value(x)])), 2)])
 
 ingest!(X, stream)
+
+
+
+
+execute!(X, Remove(Statement(:V, [Value(x)]), true), 1)

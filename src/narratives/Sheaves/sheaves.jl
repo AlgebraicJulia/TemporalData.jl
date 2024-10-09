@@ -1,5 +1,5 @@
 using Catlab
-import Catlab: functor
+import Catlab: functor, src, tgt, Span, Cospan
 import Catlab.CategoricalAlgebra.Categories: CatSize
 import Catlab.Theories: dom, codom, id, ob, hom
 import Catlab.CategoricalAlgebra: legs, apex, feet, colimit, limit
@@ -14,7 +14,7 @@ using DataStructures
 using ComponentArrays
 
 using ...IntervalSite
-using ...IntervalSite: top, bot
+using ...IntervalSite: top, bot, Interval, SIE, DiscreteTime
 import ...IntervalSite: site
 
 import Base: ∈, *, get, getindex
@@ -50,10 +50,10 @@ export AbstractSheaf
 
 mutable struct Sheaf{T,VIdx,EIdx,VLabel,ELabel} <: AbstractSheaf
     site::T
-    data::PresheafACSet{VIdx,EIdx,VLabel,ELabel}
+    data::PresheafACSet{VIdx,EIdx,Union{VLabel,Missing},Union{ELabel,Missing}}
     #
     function Sheaf(site::T, ::Type{A}) where {T,A<:ACSet}
-        data = PresheafACSet{ob(site), hom(site), A, ACSetTransformation}()
+        data = PresheafACSet{ob(site), hom(site), Union{A, Missing}, Union{ACSetTransformation, Missing}}()
         new{T, ob(site), hom(site), A, ACSetTransformation}(site, data)
     end
 end
@@ -62,21 +62,21 @@ export Sheaf
 # accessors
 site(X::Sheaf) = X.site
 data(X::Sheaf) = X.data
+export site, data
 
-vlabel(X::Sheaf) = data(X).subparts.vlabel
-elabel(X::Sheaf) = data(X).subparts.elabel
-vidx(X::Sheaf) = data(X).subparts.vidx
-eidx(X::Sheaf) = data(X).subparts.eidx
+# returns vec map
+vlabel(X::Sheaf) = data(X).subparts.vlabel.m
+elabel(X::Sheaf) = data(X).subparts.elabel.m
+vidx(X::Sheaf) = data(X).subparts.vidx.m
+eidx(X::Sheaf) = data(X).subparts.eidx.m
+src(X::Sheaf) = data(X).subparts.src.m
+tgt(X::Sheaf) = data(X).subparts.tgt.m
+export vlabel, elabel, vidx, eidx, src, tgt
 
 # categorical accessors
 ob(X::Sheaf) = ob(site(X))
 hom(X::Sheaf) = hom(site(X))
-
-export site, data, vlabel, elabel, vidx, eidx, ob, hom
-
-# values
-Base.values(X::Sheaf{T,Vi,Ei,Vx,Ex}) where {T,Vi,Ei,Vx,Ex} = (ob=Vx, hom=Ex)
-# TODO is there a better name so we don't have to overload Base.values
+export ob, hom
 
 function acset(X::Sheaf{T,VIdx,EIdx,VLabel,ELabel}) where {T,VIdx,EIdx,VLabel,ELabel}
     PresheafACSet{VIdx, EIdx, VLabel, ELabel}
@@ -89,8 +89,110 @@ export parameters
 
 # display
 function Base.show(io::IO, sheaf::Sheaf)
-  print(io, "Sheaf over $(data(sheaf))")
-  pretty_tables(data(sheaf); autowrap = false, columns_width = 20, linebreaks = false, show_row_number = false)
+    println(io, "Sheaf over $(typeof(data(sheaf)))")
+    pretty_tables(data(sheaf); 
+                  autowrap = false, columns_width = 20, linebreaks = false, show_row_number = false)
+end
+
+
+# values
+Base.values(X::Sheaf{T,Vi,Ei,Vx,Ex}) where {T,Vi,Ei,Vx,Ex} = (ob=Vx, hom=Ex)
+# TODO is there a better name so we don't have to overload Base.values
+
+# ACSet utilities
+
+function getid(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Vi, only_first::Bool=false) where {T,Vi,Ei,Vx,Ex}
+    if only_first
+        findfirst(==(x), vidx(X).v)
+    else
+        findall(==(x), vidx(X).v)
+    end
+end
+
+function getid(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Ei, only_first::Bool=false) where {T,Vi,Ei,Vx,Ex}
+    if only_first
+        findfirst(==(x), eidx(X).v)
+    else
+        findall(==(x), eidx(X).v)
+    end
+end
+
+export getid
+
+# get the ith Vi 
+function Base.getindex(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Int) where {T,Vi,Ei,Vx,Ex}
+    getindex(vidx(X), i)
+end
+
+# ACCESSORS IN VALUE CATEGORY
+
+# TODO for sections, we may want to have a dictionary with the base value as the key and the set be the values. This mimics a section over a sheaf
+function Base.get(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Vi) where {T,Vi,Ei,Vx,Ex}
+    @match findfirst(==(x), vidx(X).v) begin
+        ::Nothing => nothing
+        i => get(vlabel(X), i, nothing)
+    end
+end
+
+function Base.get(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Ei) where {T,Vi,Ei,Vx,Ex}
+    @match findfirst(==(x), eidx(X).v) begin
+        ::Nothing => nothing
+        i => get(elabel(X), i, nothing)
+    end
+end
+
+# retrieves a Multicospan in the value category
+function Cospan(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Vi) where {T,Vi,Ei,Vx,Ex}
+    legs = getindex.(Ref(elabel(X)), findall(==(getid(X, x, true)), src(X).v))
+    Cospan(legs...)
+end
+
+# retrieves a Multispan in the value category
+function Span(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Vi) where {T,Vi,Ei,Vx,Ex}
+    legs = getindex.(Ref(elabel(X)), findall(==(getid(X, x, true)), tgt(X).v))
+    Span(legs...)
+end
+
+export Span, Cospan
+
+# sets the ith vertex label
+function Base.setindex!(X::Sheaf{T,Vi,Ei,Vx,Ex}, 
+        y::Union{Missing,Vx}, 
+        i::Int) where {T,Vi,Ei,Vx,Ex}
+    setindex!(vlabel(X), y, i)
+end
+
+# sets the ith edge label
+function Base.setindex!(X::Sheaf{T,Vi,Ei,Vx,Ex}, 
+        y::Union{Missing,Ex}, 
+        row::Int, 
+        validate::Bool=true) where {T,Vi,Ei,Vx,Ex}
+    # if the value is missing, set it
+    ismissing(y) && return setindex!(elabel(X), y, i)
+    # row = findfirst(==(y), elabel(X).v) # get row
+    s = src(X).v[row]; t = tgt(X).v[row];
+    # validation: check that codom(y)==s and dom(y)==t
+    if validate
+        dom(y) == vlabel(X).v[t] || error("Codomain")
+        codom(y) == vlabel(X).v[s] || error("Domain")
+    end
+
+    setindex!(elabel(X), y, row)
+end
+
+# sets the ith edge label
+function Base.setindex!(X::Sheaf{T,Vi,Ei,Vx,Ex}, y::Union{Missing,Vx}, x::Vi) where {T,Vi,Ei,Vx,Ex}
+    @match findfirst(==(x), vidx(X).v) begin
+        ::Nothing => nothing
+        i => setindex!(vlabel(X), y, i)
+    end
+end
+
+function Base.setindex!(X::Sheaf{T,Vi,Ei,Vx,Ex}, y::Union{Missing,Ex}, x::Ei) where {T,Vi,Ei,Vx,Ex}
+    @match findfirst(==(x), eidx(X).v) begin
+        ::Nothing => nothing
+        i => setindex!(elabel(X), y, i)
+    end
 end
 
 add_part!(X::Sheaf, kw...) = add_part!(data(X), kw...)
@@ -99,43 +201,47 @@ export add_part!
 # TODO we're only checking if the underlying interval exists. This is not quite the spirit of presheaves, where a set of values is parameterized by the underlying object.
 
 function fetchid(X::Sheaf{S,DOb,DHom,LOb,LHom}, x::DOb) where {S,DOb,DHom,LOb,LHom}
-    @match filter(u->u[2]==x, X.data.subparts.vidx.m) begin
+    @match findfirst(==(x), vidx(X).v) begin
         kv && if isempty(kv) end => nothing
-        kv => collect(keys(kv))
+        kv => kv
     end
 end
 
 function fetchid(X::Sheaf{S,DOb,DHom,LOb,LHom}, x::DHom) where {S,DOb,DHom,LOb,LHom}
-    @match filter(u->u[2]==x, X.data.subparts.eidx.m) begin
+    @match findfirst(==(x), eidx(X).v) begin
         kv && if isempty(kv) end => nothing
-        kv => collect(keys(kv))
+        kv => kv
     end
 end
 
+# setindex!(X.data.subparts.vlabel.m, x, 2)
 function checkid(X::Sheaf{S,DOb,DHom,LOb,LHom}, x::DOb) where {S,DOb,DHom,LOb,LHom}
-    @match filter(u->u[2]==x, X.data.subparts.vidx.m) begin
+    # select `V.id` where `V.idx == x` 
+    @match findall(==(x), vidx(X).v) begin
         kv && if isempty(kv) end => nothing
-        kv => Some(collect(keys(kv)))
+        # TODO this needs to be fixed. should be checking if specific values are empty
+        kv && if any(ismissing, get.(Ref(X), kv)) end => nothing
+        kv => Some(kv)
     end
 end
 
 function checkid(X::Sheaf{S,DOb,DHom,LOb,LHom}, x::DHom) where {S,DOb,DHom,LOb,LHom}
-    @match filter(u->u[2]==x, X.data.subparts.eidx.m) begin
+    @match findall(==(x), eidx(X).v) begin
         kv && if isempty(kv) end => nothing
-        kv => Some(collect(keys(kv)))
+        kv => Some(kv)
     end
 end
 
 export fetchid, checkid
 
-@active IdExists(X) begin checkid(X[1], X[2]) end
+@active IdExists(X) begin checkid(X...) end
 
 # TODO I'd prefer to output a labeled graph so the shape is preserved
 # TODO ACSet should define queries
 @active Fetch(X) begin
     sheaf = X[1]
     @match X[2] begin
-        x::Interval => checkid(sheaf, x)
+        x::Interval => checkid(sheaf, x) # might return the part id of the interval
         x::StrictIntervalEmbedding => checkid(sheaf, dom(x)) * checkid(sheaf, codom(x))
         x::Multicospan => Some(ComponentArray(
             V=(apex=fetchid(sheaf, apex(x)),
@@ -149,35 +255,66 @@ end
 
 export IdExists, Fetch
 
+# 1. No DOb, then add_part
+# 2. if there is a value DOb but LOb::Missing, then setindex!
+
+export add_data!
+
+function Base.insert!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi) where {T,Vi,Ei,Vx,Ex}
+    add_data!(X, i)
+end
+
+function Base.insert!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi, x::Union{Vx, Missing}) where {T,Vi,Ei,Vx,Ex}
+    ismissing(x) && return setindex!(X, missing, i)
+    @match get(X, i) begin
+        ::Nothing => add_part!(X, :V, vidx=i, vlabel=x)
+        ::Missing => setindex!(X, x, i)
+        s => s # do nothing
+    end
+end
+export insert!
+
+function Base.insert!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Ei, x::Ex) where {T,Vi,Ei,Vx,Ex}
+    @match get(X,i) begin
+        ::Nothing => begin
+            a=fetchid(X, dom(i)); b=fetchid(X,codom(i));
+            add_part!(X, :E, src=a, tgt=b, eidx=i, elabel=x)
+        end
+        ::Missing => nothing
+    end
+end
+
+
 # if the ID exists, then return it. Otherwise, add the (i=>x) pair.
-function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, x::LOb) where {S,DOb,DHom,LOb,LHom}
+function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, 
+        i::DOb, 
+        x::Union{Missing,LOb}) where {S,DOb,DHom,LOb,LHom}
     @match (X, i) begin
         IdExists(id) => id
         _ => add_part!(X, :V, vidx=i, vlabel=x)
     end
 end
 
+# get the cospan in the underlying category
+# eidx(sheaf).v
+# findall(==(first(getid(sheaf,Interval(2)))
+
 # given an element from the underlying data, 
 function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb) where {S,DOb,DHom,LOb,LHom}
     @match (X,i) begin
         IdExists(id) => id
         _ => begin
-            cover = Cospan(SIE(Interval(bot(i), bot(i)+1), i),
-                           SIE(Interval(bot(i)+1, top(i)), i))
-            cut = limit(cover)
-            span = Span(SIE(cut, Interval(bot(cut)-1, bot(cut))),
-                        SIE(cut, Interval(bot(cut), top(cut)+1)))
-            labelcospan = get(X, span)
-            # TODO we need to specify how this limit works. right
-            # now we get a 16 vertex graph for two 4 vertex graphs
-            # labelcospan
-            add_data!(X, cover, limit(labelcospan).cone)
+            cut = Int(sum(∂(i))/2) 
+            # TODO ^ need a more principled way of calculating this.
+            newcospan = cover(i, cut)
+            newspan = limit(Cospan(X, Interval(cut))).cone
+            add_data!(X, newcospan, newspan)
         end
     end
 end
 
 # if the ID exists, then return it. Otherwise, retrieve the src/tgt IDs associated to the edge.
-function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DHom, x::LHom) where {S,DOb,DHom,LOb,LHom}
+function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DHom, x::Union{LHom,Missing}) where {S,DOb,DHom,LOb,LHom}
     @match (X, i) begin
         IdExists(id) => id 
         Fetch([src,tgt]) => add_part!(X, :E, eidx=i, elabel=x, src=only(src), tgt=only(tgt))
@@ -185,8 +322,14 @@ function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DHom, x::LHom) where {S,DOb
     end
 end
 
+function Base.insert!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Multicospan, x::Multispan) where {T,Vi,Ei,Vx,Ex}
+    add_data!(X, i, x)
+end
+
 # if the Cospan has all of its components in the sheaf, then return it.
-function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::Multicospan, x::Multispan) where {S,DOb,DHom,LOb,LHom}
+function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, 
+        i::Multicospan, 
+        x::Multispan) where {S,DOb,DHom,LOb,LHom}
     @match (X, i) begin
         _ => begin
             apx=add_data!(X, apex(i), apex(x))
@@ -202,7 +345,13 @@ function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::Multicospan, x::Multispan) 
     end
 end
 
-function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::Multispan, x::Multicospan) where {S,DOb,DHom,LOb,LHom}
+function Base.insert!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Multispan, x::Multicospan) where {T,Vi,Ei,Vx,Ex}
+    add_data!(X, i, x)
+end
+
+function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, 
+        i::Multispan, 
+        x::Multicospan) where {S,DOb,DHom,LOb,LHom}
     @match (X, i) begin
         _ => begin
             apx=add_data!(X, apex(i), apex(x))
@@ -253,43 +402,36 @@ function add_data!(X::Sheaf, spans::AbstractArray{Multispan{Ob,Hom,K}}) where {O
         end
     end
 end
-export add_data!
 # The Sheaf knows about the Functor, and the functor knows about the Category.
 # equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
 
-function remove_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, cascading=false) where {S,DOb,DHom,LOb,LHom}
+function Base.setindex!(X::Sheaf{T,Vi,Ei,Vx,Ex}, ::Nothing, i::Vi, cascading=false) where {T,Vi,Ei,Vx,Ex}
+    setindex!(vidx(X), nothing, first(getid(X, i))) # TODO first
+end
+
+# TODO instead of removing data from the sheaf, we can say its missing
+function remove!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, cascading=false) where {S,DOb,DHom,LOb,LHom}
     @match (X, i) begin
         IdExists(id) => if cascading
-            cascading_rem_parts!(data(X), DOb, id)
+            cascading_rem_parts!(data(X), :V, id)
+        else begin
+            rem_parts!(data(X), :V, id)
+        end
+        end
+        _ => error("$i")
+    end
+end
+export remove!
+
+function remove!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::LOb, cascading=false) where {S,DOb,DHom,LOb,LHom}
+    @match (X, i) begin
+        IdExists(id) => if cascading
+            cascading_rem_parts!(data(X), :V, id)
         else
-            rem_parts!(data(X), DOb, id)
+            rem_parts!(data(X), :V, id)
         end
         _ => error("$i")
     end
 end
 
-function remove_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::LOb, cascading=false) where {S,DOb,DHom,LOb,LHom}
-    @match (X, i) begin
-        IdExists(id) => if cascading
-            cascading_rem_parts!(data(X), LOb, id)
-        else
-            rem_parts!(data(X), LOb, id)
-        end
-        _ => error("$i")
-    end
-end
-
-function remove_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, x::LOb) where {S,DOb,DHom,LOb,LHom}
-    @match (X, i) begin
-        IdExists(id) => id
-        _ => error("$i is not found")
-    end
-end
-
-function remove_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DHom, x::DHom) where {S,DOb,DHom,LOb,LHom}
-    @match (X, i) begin
-        IdExists(id) => id
-        _ => error("$i is not found")
-    end
-end
 

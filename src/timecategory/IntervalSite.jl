@@ -206,6 +206,30 @@ function isrefinementof(V::AbstractCover{S}, U::AbstractCover{S}) where S end
 (≤)(V::Cover{S}, U::Cover{S}) where S = isrefinementof(V, U)
 
 ###
+@site DiscreteTime <: StrictIntervalCat{Int64} begin
+    cover(fs::Vector{Hom}) = Cover(Cospan(fs...))
+    cover(x::Ob) = Cover(Hom(Ob(bot(x)), x), Hom(x, x))
+    cover(x::Ob, p::Int) = Cospan(Hom.([Ob(bot(x), p), Ob(p, top(x))], Ref(x))...)
+    iscovering(U::Cov) = apex(U) ⊆ coproduct(feet(U)) 
+    refine(U::Cov, f::Hom) = Hom.(pullback.(legs(U), Ref(f)), Ref(dom(f)))
+    Base.show(io::IO, U::Cov) = print(io, "DiscreteTime($(apex(U)), $(legs(U)))")
+end
+
+# """ The site of continuous time
+
+# The category of Strict Embeddings of Continuous (Float64) Intervals equipped with the Johnstone Coverage.
+# """
+@site ContinuousTime <: StrictIntervalCat{Float64} begin
+    cover(fs::Vector{Hom}) = Cover(Cospan(fs...))
+    cover(x::Ob) = Cover(Hom(Ob(bot(x)), x))
+    iscovering(U::Cov) = apex(U) ⊆ coproduct(feet(U))
+  
+    refine(U::Cov, f::Hom) = Hom.(pullback.(legs(U), Ref(f)), Ref(dom(f)))
+end
+
+export cover, iscovering, refine, DiscreteTime, ContinuousTime
+
+###
 
 """ 
 The opens of a JohnstoneCover are two partitions given by a single "cut," or some number within the apex. Because refinement of JohnstoneCovers along one of its opens is equivalent to subdividing the open, we store an arbitrary number of opens. Furthermore, since we do not care about the "shape" of the cover, we store this list of opens flatly ignoring the tree structure.
