@@ -9,7 +9,6 @@ using MLStyle.Modules.Cond
 
 using ...Sheaves
 
-
 # TODO time is not always integer
 const Time = Union{Int, Vector{Int}}
 
@@ -67,36 +66,26 @@ Base.show(io::IO, s::ACSetSpecStream) = print(io, "$(s.body)")
 Base.show(io::IO, ts::TimedStatement) = @match ts begin
     TimedStatement(Add(s), t) => print(io, s)
     TimedStatement(Remove(s, t), t) => print(io, s)
+    TimedStatement(Merge(s, p1, p2), t) => error("not implemeneted")
     _ => nothing
 end
-
-function ingest!(X::Sheaf, stream::ACSetSpecStream)
-    foreach(stream.body) do timed_stmt
-        execute!(X, timed_stmt.s, timed_stmt.t)
-    end
-end
-export ingest!
-
-ob(X, x) = ob(X)(x)
-hom(X, e) = hom(X)(Interval(e.src), Interval(e.tgt))
 
 function execute! end
 export execute!
 
 # TODO V and E will vary. We need 
-function execute!(X::Sheaf, stmt::Add, time::Time)
-    @info "$(ob(X,time)) $(stmt.s.element[1]._1)"
+function execute!(X::Sheaf{S,Vi,Ei,Vx,Ex}, stmt::Add, time::Union{Vi,Ei}) where {S,Vi,Ei,Vx,Ex}
     @match stmt.s.table begin
-        :V => add_data!(X, ob(X, time), stmt.s.element[1]._1)
-        :E => add_data!(X, hom(X, time), stmt.s.element[1]._1)
+        :V => add!(X, time, stmt.s.element[1]._1)
+        :E => add!(X, time, stmt.s.element[1]._1)
         _ => error("not implemented!")
     end
 end
 
 function execute!(X::Sheaf, stmt::Remove, time::Time)
     @match stmt.s.table begin
-        :V => remove_data!(X, ob(X, time), stmt.cascading)
-        :E => remove_data!(X, hom(X, time), stmt.cascading)
+        :V => remove!(X, time, stmt.cascading)
+        :E => remove!(X, time, stmt.cascading)
         _ => error("not implemented")
     end
 end
@@ -104,8 +93,6 @@ end
 # TODO
 function execute!(X::Sheaf, stmt::Merge, time::Time) 
     @match stmt.s.table begin
-        :V => nothing
-        :E => nothing
         _ => error("not implemented")
     end
 end
@@ -116,19 +103,32 @@ function merge_data!(table::Symbol, part1::Int, part2::Int)
     end
 end
 
+function ingest!(X::Sheaf, stream::ACSetSpecStream)
+    sort!(stream)
+    foreach(stream.body) do timed_stmt
+        execute!(X, timed_stmt.s, timed_stmt.t)
+    end
+end
+export ingest!
+
+# ob(X, x) = ob(X)(x)
+# hom(X, e) = hom(X)(Interval(e.src), Interval(e.tgt))
+
 ## SORTING
 
 # biases the top element of a time
-Base.isless(x::Time, y::Time) = max(x...) < max(y...) 
+Base.isless(x::Time, y::Time) = max(x...) ≤ max(y...) 
 
 Base.isless(x::TimedStatement, y::TimedStatement) = @match (x,y) begin
     (TimedStatement(Add(Statement(:V, _)),  _), TimedStatement(Add(Statement(:E, _)),  _)) => true
+    (TimedStatement(Add(Statement(:E, _)),  _), TimedStatement(Add(Statement(:V, _)),  _)) => false
     (TimedStatement(Add(Statement(:V, _)), tx), TimedStatement(Add(Statement(:V, _)), ty)) => tx < ty
     (TimedStatement(Add(Statement(:E, _)), tx), TimedStatement(Add(Statement(:E, _)), ty)) => tx < ty
     _ => error("Unimplemented isless method for $x and $y")
 end
 
 Base.sort(stream::ACSetSpecStream) = ACSetSpecStream(stream.acstype, Base.sort(stream.body))
+Base.sort!(stream::ACSetSpecStream) = ACSetSpecStream(stream.acstype, Base.sort!(stream.body))
 
 end
 

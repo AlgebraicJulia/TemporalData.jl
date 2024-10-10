@@ -30,7 +30,6 @@ gspec = ACSetSpec(:KnowledgeGraph,
 )
 g = construct(KnowledgeGraph, gspec)
 
-
 # ...time 1
 g1 = @acset KnowledgeGraph begin
     # people
@@ -130,18 +129,18 @@ span1=Span(hom12_1,hom12_2);
 span2=Span(hom23_2,hom23_3);
 
 # add the data described by Span1 and Span2 at times Cospan1 and Cospan2
-insert!(X, cosp1, span1);
-insert!(X, cosp2, span2);
+add!(X, cosp1, span1);
+add!(X, cosp2, span2);
 
 # a Section is like a query, but retrieves the result into a struct
 Section(X, i12)
 
-# inserting only a time computes and stores the value
-insert!(X, i13)
+# adding only a time computes and stores the value
+add!(X, i13)
 
 ##
-#remove!(X, i3, true)
-#insert!(X, i13) # round trips
+remove!(X, i3, true)
+add!(X, i13) # round trips
 
 ##
 #remove!(X, i13, false)

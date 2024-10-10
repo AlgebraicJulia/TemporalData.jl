@@ -130,6 +130,11 @@ Base.show(io::IO, f::StrictIntervalEmbedding{T}) where T = print(io, "$(dom(f)) 
 """ checks if there is an inclusion between two intervals """
 (→)(i::Interval{T}, j::Interval{T}) where T = i ⊆ j
 
+function Base.isless(x::StrictIntervalEmbedding{T}, y::StrictIntervalEmbedding{T}) where T
+    length(codom(x)) ≤ length(codom(y))
+end
+
+
 """ The category of intervals and their strict embeddings (inclusions). """
 abstract type StrictIntervalCat{T} <: Category{Interval, StrictIntervalEmbedding, SmallCatSize} where T end
 

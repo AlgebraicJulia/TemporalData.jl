@@ -19,14 +19,6 @@ import ...IntervalSite: site
 
 import Base: ∈, *, get, getindex
 
-# This is for combining results from active patterns
-function (*)(x1::Union{Some{S1}, Nothing}, x2::Union{Some{S2}, Nothing}) where {S1,S2}
-    @match (x1, x2) begin
-        ::Tuple{Some, Some} => Some([x1.value, x2.value])
-        _ => nothing
-    end
-end
-
 leftleg(x::Union{Multispan{Ob,Hom,K}, Multicospan{Ob,Hom,K}}) where {Ob,Hom,K} = legs(x)[1]
 rightleg(x::Union{Multispan{Ob,Hom,K}, Multicospan{Ob,Hom,K}}) where {Ob,Hom,K} = legs(x)[2]
 leftfoot(x::Union{Multispan{Ob,Hom,K}, Multicospan{Ob,Hom,K}}) where {Ob,Hom,K} = feet(x)[1]
@@ -101,7 +93,9 @@ Base.values(X::Sheaf{T,Vi,Ei,Vx,Ex}) where {T,Vi,Ei,Vx,Ex} = (ob=Vx, hom=Ex)
 
 # ACSet utilities
 
-function getid(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Vi, only_first::Bool=false) where {T,Vi,Ei,Vx,Ex}
+# ACCESSORS - PART ID
+
+function getid(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Vi, only_first::Bool=true) where {T,Vi,Ei,Vx,Ex}
     if only_first
         findfirst(==(x), vidx(X).v)
     else
@@ -109,7 +103,7 @@ function getid(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Vi, only_first::Bool=false) where {T,
     end
 end
 
-function getid(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Ei, only_first::Bool=false) where {T,Vi,Ei,Vx,Ex}
+function getid(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Ei, only_first::Bool=true) where {T,Vi,Ei,Vx,Ex}
     if only_first
         findfirst(==(x), eidx(X).v)
     else
@@ -120,11 +114,9 @@ end
 export getid
 
 # get the ith Vi 
-function Base.getindex(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Int) where {T,Vi,Ei,Vx,Ex}
-    getindex(vidx(X), i)
-end
+Base.getindex(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Int) where {T,Vi,Ei,Vx,Ex} = getindex(vidx(X), i)
 
-# ACCESSORS IN VALUE CATEGORY
+# ACCESSORS VALUE CATEGORY
 
 # TODO for sections, we may want to have a dictionary with the base value as the key and the set be the values. This mimics a section over a sheaf
 function Base.get(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Vi) where {T,Vi,Ei,Vx,Ex}
@@ -141,6 +133,8 @@ function Base.get(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Ei) where {T,Vi,Ei,Vx,Ex}
     end
 end
 
+# Diagrammatic Accessors
+
 # retrieves a Multicospan in the value category
 function Cospan(X::Sheaf{T,Vi,Ei,Vx,Ex}, x::Vi) where {T,Vi,Ei,Vx,Ex}
     legs = getindex.(Ref(elabel(X)), findall(==(getid(X, x, true)), src(X).v))
@@ -155,18 +149,15 @@ end
 
 export Span, Cospan
 
+# SETTERS
+
 # sets the ith vertex label
-function Base.setindex!(X::Sheaf{T,Vi,Ei,Vx,Ex}, 
-        y::Union{Missing,Vx}, 
-        i::Int) where {T,Vi,Ei,Vx,Ex}
+function Base.setindex!(X::Sheaf{T,Vi,Ei,Vx,Ex}, y::Union{Missing,Vx}, i::Int) where {T,Vi,Ei,Vx,Ex}
     setindex!(vlabel(X), y, i)
 end
 
 # sets the ith edge label
-function Base.setindex!(X::Sheaf{T,Vi,Ei,Vx,Ex}, 
-        y::Union{Missing,Ex}, 
-        row::Int, 
-        validate::Bool=true) where {T,Vi,Ei,Vx,Ex}
+function Base.setindex!(X::Sheaf{T,Vi,Ei,Vx,Ex}, y::Union{Missing,Ex}, row::Int, validate::Bool=true) where {T,Vi,Ei,Vx,Ex}
     # if the value is missing, set it
     ismissing(y) && return setindex!(elabel(X), y, i)
     # row = findfirst(==(y), elabel(X).v) # get row
@@ -195,10 +186,114 @@ function Base.setindex!(X::Sheaf{T,Vi,Ei,Vx,Ex}, y::Union{Missing,Ex}, x::Ei) wh
     end
 end
 
-add_part!(X::Sheaf, kw...) = add_part!(data(X), kw...)
-export add_part!
+function Base.setindex!(X::Sheaf{T,Vi,Ei,Vx,Ex}, ::Nothing, i::Vi, cascading=false) where {T,Vi,Ei,Vx,Ex}
+    setindex!(vidx(X), nothing, first(getid(X, i))) # TODO first
+end
+
+# TODO instead of removing data from the sheaf, we can say its missing
+function remove!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, cascading=false, soft::Bool=true) where {S,DOb,DHom,LOb,LHom}
+    soft && return setindex!(X, missing, i)
+    @match getid(X,i) begin
+        ::Nothing => error("$i")
+        id => if cascading
+            cascading_rem_parts!(data(X), :V, id)
+        else 
+            rem_parts!(data(X), :V, id)
+        end
+    end
+end
+export remove!
+
+function remove!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::LOb, cascading=false, soft::Bool=true) where {S,DOb,DHom,LOb,LHom}
+    @match getid(X, i) begin
+        ::Nothing => error("$i")
+        id && if soft end => setindex!(X, missing, id)
+        id => if cascading
+            cascading_rem_parts!(data(X), :V, id)
+        else
+            rem_parts!(data(X), :V, id)
+        end
+    end
+end
+
+# ADDERS
+
+function add! end
+export add!
+
+function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi) where {T,Vi,Ei,Vx,Ex}
+    @match getid(X, i) begin
+        ::Nothing => @match length(i) begin
+            1 => begin
+                Cospan(SIE(Interval(bot(i)), i), 
+                       SIE(Interval(top(i)), i))
+            end
+            2 => begin
+                cut = Int(sum(∂(i))/2)
+                newcospan = cover(i, cut)
+                newspan = limit(Cospan(X, Interval(cut))).cone
+                add!(X, newcospan, newspan)
+            end
+            _ => error("not implemented")
+        end
+        id => id
+    end
+end
+
+function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi, x::Union{Vx, Missing}) where {T,Vi,Ei,Vx,Ex}
+    ismissing(x) && return setindex!(X, missing, i)
+    @match get(X, i) begin
+        ::Nothing => add_part!(X, :V, vidx=i, vlabel=x)
+        ::Missing => setindex!(X, x, i)
+        s => s # do nothing
+    end
+end
+
+function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Ei, x::Ex) where {T,Vi,Ei,Vx,Ex}
+    @match get(X,i) begin
+        ::Nothing => begin
+            a=getid(X, dom(i)); b=getid(X,codom(i)); 
+            # TODO does this have a missing?
+            add_part!(X, :E, src=a, tgt=b, eidx=i, elabel=x)
+        end
+        ::Missing => nothing
+        s => s
+    end
+end
+
+function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Multicospan, x::Multispan) where {T,Vi,Ei,Vx,Ex}
+    apx = add!(X, apex(i), apex(x))
+    vertices = map(zip(feet(i), feet(x))) do (idxft, valft)
+        add!(X, idxft, valft)
+    end
+    edges = map(zip(legs(i), legs(x))) do (idxleg, valleg)
+        add!(X, idxleg, valleg)
+    end
+end
+
+function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Multispan, x::Multicospan) where {T,Vi,Ei,Vx,Ex}
+    apx = add!(X, apex(i), apex(x))
+    vertices = map(zip(feet(i), feet(x))) do (idxft, valft)
+        add!(X, idxft, valft)
+    end
+    edges = map(zip(legs(i), legs(x))) do (idxleg, valleg)
+        add!(X, idxleg, valleg)
+    end
+end
+
+# ------------------------------------------------------------------------------------ #
+# ==================================================================================== #
 
 # TODO we're only checking if the underlying interval exists. This is not quite the spirit of presheaves, where a set of values is parameterized by the underlying object.
+
+# This is for combining results from active patterns
+function (*)(x1::Union{Some{S1}, Nothing}, x2::Union{Some{S2}, Nothing}) where {S1,S2}
+    @match (x1, x2) begin
+        ::Tuple{Some, Some} => Some([x1.value, x2.value])
+        _ => nothing
+    end
+end
+
 
 function fetchid(X::Sheaf{S,DOb,DHom,LOb,LHom}, x::DOb) where {S,DOb,DHom,LOb,LHom}
     @match findfirst(==(x), vidx(X).v) begin
@@ -234,6 +329,10 @@ end
 
 export fetchid, checkid
 
+add_part!(X::Sheaf, kw...) = add_part!(data(X), kw...)
+export add_part!
+
+
 @active IdExists(X) begin checkid(X...) end
 
 # TODO I'd prefer to output a labeled graph so the shape is preserved
@@ -259,31 +358,6 @@ export IdExists, Fetch
 # 2. if there is a value DOb but LOb::Missing, then setindex!
 
 export add_data!
-
-function Base.insert!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi) where {T,Vi,Ei,Vx,Ex}
-    add_data!(X, i)
-end
-
-function Base.insert!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi, x::Union{Vx, Missing}) where {T,Vi,Ei,Vx,Ex}
-    ismissing(x) && return setindex!(X, missing, i)
-    @match get(X, i) begin
-        ::Nothing => add_part!(X, :V, vidx=i, vlabel=x)
-        ::Missing => setindex!(X, x, i)
-        s => s # do nothing
-    end
-end
-export insert!
-
-function Base.insert!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Ei, x::Ex) where {T,Vi,Ei,Vx,Ex}
-    @match get(X,i) begin
-        ::Nothing => begin
-            a=fetchid(X, dom(i)); b=fetchid(X,codom(i));
-            add_part!(X, :E, src=a, tgt=b, eidx=i, elabel=x)
-        end
-        ::Missing => nothing
-    end
-end
-
 
 # if the ID exists, then return it. Otherwise, add the (i=>x) pair.
 function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, 
@@ -322,10 +396,6 @@ function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DHom, x::Union{LHom,Missing
     end
 end
 
-function Base.insert!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Multicospan, x::Multispan) where {T,Vi,Ei,Vx,Ex}
-    add_data!(X, i, x)
-end
-
 # if the Cospan has all of its components in the sheaf, then return it.
 function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, 
         i::Multicospan, 
@@ -344,28 +414,23 @@ function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom},
         end 
     end
 end
-
-function Base.insert!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Multispan, x::Multicospan) where {T,Vi,Ei,Vx,Ex}
-    add_data!(X, i, x)
-end
-
-function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, 
-        i::Multispan, 
-        x::Multicospan) where {S,DOb,DHom,LOb,LHom}
-    @match (X, i) begin
-        _ => begin
-            apx=add_data!(X, apex(i), apex(x))
-            vs = map(zip(feet(i), feet(x))) do (j, y)
-                add_data!(X, j, y)
-            end
-            es = map(zip(legs(i), legs(x))) do (j, y)
-                add_data!(X, j, y)
-            end
-            ComponentArray(V=(apex=apx,feet=(left=vs[1], right=vs[2])),
-                           E=(left=es[1], right=es[2]))
-        end 
-    end
-end
+# function add_data!(X::Sheaf{S,DOb,DHom,LOb,LHom}, 
+#         i::Multispan, 
+#         x::Multicospan) where {S,DOb,DHom,LOb,LHom}
+#     @match (X, i) begin
+#         _ => begin
+#             apx=add_data!(X, apex(i), apex(x))
+#             vs = map(zip(feet(i), feet(x))) do (j, y)
+#                 add_data!(X, j, y)
+#             end
+#             es = map(zip(legs(i), legs(x))) do (j, y)
+#                 add_data!(X, j, y)
+#             end
+#             ComponentArray(V=(apex=apx,feet=(left=vs[1], right=vs[2])),
+#                            E=(left=es[1], right=es[2]))
+#         end 
+#     end
+# end
 
 # without knowing the underlying data
 function add_data!(X::Sheaf, spans::AbstractArray{Multicospan{Ob,Hom,K}}) where {Ob,Hom,K}
@@ -404,34 +469,3 @@ function add_data!(X::Sheaf, spans::AbstractArray{Multispan{Ob,Hom,K}}) where {O
 end
 # The Sheaf knows about the Functor, and the functor knows about the Category.
 # equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
-
-function Base.setindex!(X::Sheaf{T,Vi,Ei,Vx,Ex}, ::Nothing, i::Vi, cascading=false) where {T,Vi,Ei,Vx,Ex}
-    setindex!(vidx(X), nothing, first(getid(X, i))) # TODO first
-end
-
-# TODO instead of removing data from the sheaf, we can say its missing
-function remove!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::DOb, cascading=false) where {S,DOb,DHom,LOb,LHom}
-    @match (X, i) begin
-        IdExists(id) => if cascading
-            cascading_rem_parts!(data(X), :V, id)
-        else begin
-            rem_parts!(data(X), :V, id)
-        end
-        end
-        _ => error("$i")
-    end
-end
-export remove!
-
-function remove!(X::Sheaf{S,DOb,DHom,LOb,LHom}, i::LOb, cascading=false) where {S,DOb,DHom,LOb,LHom}
-    @match (X, i) begin
-        IdExists(id) => if cascading
-            cascading_rem_parts!(data(X), :V, id)
-        else
-            rem_parts!(data(X), :V, id)
-        end
-        _ => error("$i")
-    end
-end
-
-

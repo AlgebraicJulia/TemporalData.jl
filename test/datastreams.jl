@@ -13,19 +13,33 @@ f,fs...=homomorphisms(x,x);
 execute!(X, Add(Statement(:V, [Value(missing)])), 1)
 execute!(X, Add(Statement(:V, [Value(x)])), 1)
 
-insert!(X, Interval(1), x)
-insert!(X, Interval(1,2), x)
-insert!(X, SIE(Interval(1),Interval(1,2)), f)
-
+add!(X, Interval(1), x)
+add!(X, Interval(1,2), x)
+add!(X, SIE(Interval(1),Interval(1,2)), f)
 
 # construct a stream of statements
-stream=ACSetSpecStream(:A,
-    [TimedStatement(Add(Statement(:V, [Value(x)])), 1),
-     TimedStatement(Add(Statement(:V, [Value(x)])), 2)])
+stream=ACSetSpecStream(:A, 
+    [TimedStatement(Add(Statement(:V, [Value(x)])), 
+        Interval(1)),
+     TimedStatement(Add(Statement(:V, [Value(x)])), 
+        Interval(2)),
+     TimedStatement(Add(Statement(:V, [Value(x)])),
+        Interval(1,2)),
+     TimedStatement(Add(Statement(:E, [Value(f)])), 
+        SIE(Interval(1), Interval(1,2))),
+    TimedStatement(Add(Statement(:E, [Value(f)])), 
+        SIE(Interval(2), Interval(1,2))) 
+    ])
+
+shuffle!(stream)
 
 ingest!(X, stream)
 
+remove!(X, Interval(1))
 
+using Random
+Random.shuffle!(stream::ACSetSpecStream) = shuffle!(stream.body)
 
+shuffle!(stream)
 
 execute!(X, Remove(Statement(:V, [Value(x)]), true), 1)

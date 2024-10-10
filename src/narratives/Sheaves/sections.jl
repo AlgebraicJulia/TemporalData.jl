@@ -50,7 +50,9 @@ functor(s::Section) = functor(sheaf(s))
 export sheaf, domain, value, functor
 
 # display
-Base.show(io::IO, s::Section) = print(io, "$((value(s)))\n  ⇑  \n$(typeof(domain(s)))")
+function Base.show(io::IO, s::Section)
+    print(io, "$((value(s)))\n  ⇑  \n$(typeof(domain(s)))")
+end
 
 function Base.getindex(sheaf::X, range::UnitRange{T}) where {X<:AbstractSheaf, T}
     get(sheaf, Interval(range))
@@ -183,4 +185,6 @@ struct ExceptionObjectNotInSite{T,S} <: Exception
 end
 
 Base.showerror(io::IO, e::ExceptionObjectNotInSite) = print(io, "$(e.object) is not in $(e.site)")
+
+
 
