@@ -66,7 +66,7 @@ Base.show(io::IO, s::ACSetSpecStream) = print(io, "$(s.body)")
 Base.show(io::IO, ts::TimedStatement) = @match ts begin
     TimedStatement(Add(s), t) => print(io, s)
     TimedStatement(Remove(s, t), t) => print(io, s)
-    TimedStatement(Merge(s, p1, p2), t) => error("not implemeneted")
+    TimedStatement(Merge(s, p1, p2), t) => error("not implemented")
     _ => nothing
 end
 
@@ -74,18 +74,16 @@ function execute! end
 export execute!
 
 # TODO V and E will vary. We need 
-function execute!(X::Sheaf{S,Vi,Ei,Vx,Ex}, stmt::Add, time::Union{Vi,Ei}) where {S,Vi,Ei,Vx,Ex}
+function execute!(X::Sheaf, stmt::Add, time)
     @match stmt.s.table begin
-        :V => add!(X, time, stmt.s.element[1]._1)
-        :E => add!(X, time, stmt.s.element[1]._1)
+        :V || :E => add!(X, time, stmt.s.element[1]._1)
         _ => error("not implemented!")
     end
 end
 
-function execute!(X::Sheaf, stmt::Remove, time::Time)
+function execute!(X::Sheaf, stmt::Remove, time)
     @match stmt.s.table begin
-        :V => remove!(X, time, stmt.cascading)
-        :E => remove!(X, time, stmt.cascading)
+        :V || :E => remove!(X, time, stmt.cascading)
         _ => error("not implemented")
     end
 end
@@ -111,9 +109,6 @@ function ingest!(X::Sheaf, stream::ACSetSpecStream)
 end
 export ingest!
 
-# ob(X, x) = ob(X)(x)
-# hom(X, e) = hom(X)(Interval(e.src), Interval(e.tgt))
-
 ## SORTING
 
 # biases the top element of a time
@@ -122,8 +117,8 @@ Base.isless(x::Time, y::Time) = max(x...) ≤ max(y...)
 Base.isless(x::TimedStatement, y::TimedStatement) = @match (x,y) begin
     (TimedStatement(Add(Statement(:V, _)),  _), TimedStatement(Add(Statement(:E, _)),  _)) => true
     (TimedStatement(Add(Statement(:E, _)),  _), TimedStatement(Add(Statement(:V, _)),  _)) => false
-    (TimedStatement(Add(Statement(:V, _)), tx), TimedStatement(Add(Statement(:V, _)), ty)) => tx < ty
-    (TimedStatement(Add(Statement(:E, _)), tx), TimedStatement(Add(Statement(:E, _)), ty)) => tx < ty
+    (TimedStatement(Add(Statement(:V, _)), tx), TimedStatement(Add(Statement(:V, _)), ty)) => tx ≤ ty
+    (TimedStatement(Add(Statement(:E, _)), tx), TimedStatement(Add(Statement(:E, _)), ty)) => tx ≤ ty
     _ => error("Unimplemented isless method for $x and $y")
 end
 

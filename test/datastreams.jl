@@ -31,15 +31,13 @@ stream=ACSetSpecStream(:A,
         SIE(Interval(2), Interval(1,2))) 
     ])
 
+using Random
+Random.shuffle!(stream::ACSetSpecStream) = shuffle!(stream.body)
+
 shuffle!(stream)
 
 ingest!(X, stream)
 
 remove!(X, Interval(1))
-
-using Random
-Random.shuffle!(stream::ACSetSpecStream) = shuffle!(stream.body)
-
-shuffle!(stream)
 
 execute!(X, Remove(Statement(:V, [Value(x)]), true), 1)
