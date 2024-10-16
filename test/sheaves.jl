@@ -1,23 +1,18 @@
-using ACSets, ACSets.ADTs
+using ACSets
 using Catlab
-import Catlab: graph
 using TemporalData
-using MLStyle
+
+using Test
 
 Typing = @acset Graph begin
-    V=2
-    E=3
+    V=2; E=3
     src=[1,1,1]
     tgt=[2,1,1]
 end;
-# (2,3)↺V_1 --1--> V_2
 TypeSchema, _, _ = CatElements.presentation(elements(Typing))
-#
 @acset_type KnowledgeGraph(TypeSchema)
-#
-sheaf = Sheaf(DiscreteTime(), KnowledgeGraph)
+X = Sheaf(DiscreteTime(), KnowledgeGraph)
 
-# time
 (i1, i2, i3) = map(x -> Interval(x), 1:3);
 i12 = Interval(1, 2); i23 = Interval(2, 3); i13 = Interval(1, 3);
 f112 = SIE(i1, i12); f212 = SIE(i2, i12); f223 = SIE(i2, i23); f323 = SIE(i3, i23);
@@ -25,7 +20,7 @@ cosp1 = Cospan(codom(f112), f112, f212); cosp2 = Cospan(codom(f223), f223, f323)
 
 # ...time 1
 g1 = @acset KnowledgeGraph begin
-    # ...
+    # people
     V_1=3
     # jobs
     V_2=2
@@ -68,7 +63,7 @@ g3 = @acset KnowledgeGraph begin
     src_E_1=[1,2,3] # person
     tgt_E_1=[2,2,1] # job
     # love
-    E_2=1
+    E_2=2
     src_E_2=[1,2] # person loves
     tgt_E_2=[2,3] # person
     # despises
@@ -98,9 +93,9 @@ g23 = @acset KnowledgeGraph begin
     # people, jobs
     V_1=3; V_2=2;
     # job-having
-    E_1=2
-    src_E_1=[1,3]
-    tgt_E_1=[2,1]
+    E_1=3
+    src_E_1=[1,2,3] # person
+    tgt_E_1=[2,2,1]
     # love
     E_2=1
     src_E_2=[1]
@@ -115,15 +110,20 @@ end
 hom12_1=homomorphism(g12,g1,monic=true)
 hom12_2=homomorphism(g12,g2,monic=true)
 hom23_2=homomorphism(g23,g2,monic=true)
-hom23_3=homomorphism(g23,g3)
+hom23_3=homomorphism(g23,g3,monic=true)
 
 # constructing spans
 span1=Span(hom12_1,hom12_2);
 span2=Span(hom23_2,hom23_3);
 
-add_data!(sheaf, cosp1, span1);
-add_data!(sheaf, cosp2, span2);
+# add the data described by Span1 and Span2 at times Cospan1 and Cospan2
+add!(X, cosp1, span1);
+add!(X, cosp2, span2);
 
-Section(sheaf, i12)
+# TESTS
 
-add_data!(sheaf, i13)
+@test all(vlabel(X).v[1:5] .== [g12, g1, g2, g23, g3])
+@test all(elabel(X).v[1:4] .== [hom12_1, hom12_2, hom23_2, hom23_3])
+
+@test getid(X, i1) == 2
+@test getid(X, i23)

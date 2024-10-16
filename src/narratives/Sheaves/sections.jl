@@ -22,7 +22,7 @@ struct Section{X<:AbstractSheaf, D, V} <: AbstractSection
         new{X, D, V}(sheaf, domain, value)
     end
     function Section(sheaf::X, domain::D) where {X, D}
-        values = getindex(sheaf, domain)
+        values = get(sheaf, domain)
         new{X, D, typeof(values)}(sheaf, domain, values)
     end
 end
@@ -50,7 +50,9 @@ functor(s::Section) = functor(sheaf(s))
 export sheaf, domain, value, functor
 
 # display
-Base.show(io::IO, s::Section) = print(io, "$((value(s)))\n  ⇑  \n$(domain(s))")
+function Base.show(io::IO, s::Section)
+    print(io, "$((value(s)))\n  ⇑  \n$(typeof(domain(s)))")
+end
 
 function Base.getindex(sheaf::X, range::UnitRange{T}) where {X<:AbstractSheaf, T}
     get(sheaf, Interval(range))
@@ -114,18 +116,6 @@ function Base.getindex(X::Sheaf, span::Multispan{Ob,Hom,K}) where {Ob,Hom,K}
   legs = getindex.(Ref(elabel(X)), incident(data(X), apexids, :tgt)[1])
   # Span(_legs...) 
   legs
-end
-
-# get!(dtg1, Interval(1,3)) = 
-function Base.get!(X::Sheaf, idx::Interval{T}) where T
-    x = get(X, idx)
-    # validate the object: what level does it exist on?
-    level = length(idx)
-    span = Span(SIE(Interval(level), Interval(level-1,level)),
-         SIE(Interval(level), Interval(level, level+1)))
-    cospan = get(X, span)
-    
-    # J = cospan(In
 end
 
 function Base.get!(X::Sheaf, val::Multispan{Ob,Hom,K}) where {Ob,Hom,K}
@@ -195,4 +185,6 @@ struct ExceptionObjectNotInSite{T,S} <: Exception
 end
 
 Base.showerror(io::IO, e::ExceptionObjectNotInSite) = print(io, "$(e.object) is not in $(e.site)")
+
+
 
