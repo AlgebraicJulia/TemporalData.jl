@@ -112,7 +112,7 @@ export ingest!
 ## SORTING
 
 # biases the top element of a time
-Base.isless(x::Time, y::Time) = max(x...) ≤ max(y...) 
+Base.isless(x::Time, y::Time) = max(x...) < max(y...) 
 
 Base.isless(x::TimedStatement, y::TimedStatement) = @match (x,y) begin
     (TimedStatement(Add(Statement(:V, _)),  _), TimedStatement(Add(Statement(:E, _)),  _)) => true
