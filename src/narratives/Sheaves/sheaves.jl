@@ -241,7 +241,7 @@ function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi) where {T,Vi,Ei,Vx,Ex}
 end
 
 function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi, x::Union{Vx, Missing}) where {T,Vi,Ei,Vx,Ex}
-    ismissing(x) && return setindex!(X, missing, i)
+    # ismissing(x) && return setindex!(X, missing, i)
     @match get(X, i) begin
         ::Nothing => add_part!(X, :V, vidx=i, vlabel=x)
         ::Missing => setindex!(X, x, i)
@@ -249,7 +249,7 @@ function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi, x::Union{Vx, Missing}) where {T,Vi
     end
 end
 
-function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Ei, x::Ex) where {T,Vi,Ei,Vx,Ex}
+function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Ei, x::Union{Ex, Missing}) where {T,Vi,Ei,Vx,Ex}
     @match get(X,i) begin
         ::Nothing => begin
             a=getid(X, dom(i)); b=getid(X,codom(i)); 
