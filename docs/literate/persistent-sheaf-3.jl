@@ -48,10 +48,10 @@ G01 = deepcopy(G1)
 G12 = deepcopy(G1)
 
 # We can see from Figure 1.b that it is a persistent narrative. Let's construct the data by specifying homomorphisms between our duration-1 ("snapshots") and duration-1 data.
-hom01_0 = first(homomorphisms(G01,G0,monic=true))
-hom01_1 = first(homomorphisms(G01,G1,monic=true))
-hom12_1 = first(homomorphisms(G12,G1,monic=true))
-hom12_2 = first(homomorphisms(G12,G2,monic=true))
+hom01_0 = homomorphisms(G01, G0);
+hom01_1 = homomorphisms(G01, G1);
+hom12_1 = homomorphisms(G12, G1);
+hom12_2 = homomorphisms(G12, G2);
 
 # These assemble into a vector of Spans nicely
 span1 = Span(hom01_0, hom01_1);
