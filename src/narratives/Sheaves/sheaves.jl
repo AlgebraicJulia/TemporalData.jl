@@ -241,7 +241,7 @@ function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi) where {T,Vi,Ei,Vx,Ex}
 end
 
 function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi, x::Union{Vx, Missing}) where {T,Vi,Ei,Vx,Ex}
-    ismissing(x) && return setindex!(X, missing, i)
+    # ismissing(x) && return setindex!(X, missing, i)
     @match get(X, i) begin
         ::Nothing => add_part!(X, :V, vidx=i, vlabel=x)
         ::Missing => setindex!(X, x, i)
@@ -249,7 +249,7 @@ function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi, x::Union{Vx, Missing}) where {T,Vi
     end
 end
 
-function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Ei, x::Ex) where {T,Vi,Ei,Vx,Ex}
+function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Ei, x::Union{Ex, Missing}) where {T,Vi,Ei,Vx,Ex}
     @match get(X,i) begin
         ::Nothing => begin
             a=getid(X, dom(i)); b=getid(X,codom(i)); 
@@ -469,3 +469,22 @@ function add_data!(X::Sheaf, spans::AbstractArray{Multispan{Ob,Hom,K}}) where {O
 end
 # The Sheaf knows about the Functor, and the functor knows about the Category.
 # equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
+
+# initialize a sheaf of sheap n with missing data
+function initialize!(X, n::Int)
+    for i in 1:n
+        add!(X,Interval(i),missing)
+        add!(X,Interval(i+1),missing)
+        add!(X,Interval(i,i+1),missing)
+        add!(X,SIE(Interval(i),Interval(i,i+1)),missing)
+        add!(X,SIE(Interval(i+1),Interval(i,i+1)),missing)
+    end
+end
+export initialize!
+
+             
+        
+    
+
+
+    
