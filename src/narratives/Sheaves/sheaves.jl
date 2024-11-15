@@ -468,30 +468,7 @@ function add_data!(X::Sheaf, spans::AbstractArray{Multispan{Ob,Hom,K}}) where {O
     end
 end
 # The Sheaf knows about the Functor, and the functor knows about the Category.
-# equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
-
-
-# initialize a sheaf of sheap n with missing data
-function initialize!(X, n::Int)
-    
-    if n < 0
-        throw(ArgumentError("The parameter 'n' must be a non-negative integer. Received n = $n."))
-    end
-    
-    for i in 1:n
-        if i == 1
-            add!(X,Interval(i),missing)
-        elseif i <= n
-            add!(X,Interval(i),missing)
-            add!(X,Interval(i-1,i),missing)
-            add!(X,SIE(Interval(i-1),Interval(i-1,i)),missing)
-            add!(X,SIE(Interval(i),Interval(i-1,i)),missing)
-        end
-    end
-end
-export initialize!
-        
-    
+# equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)    
 
 # Version for an Int
 function initialize!(X, n::Int)
