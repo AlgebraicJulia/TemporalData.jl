@@ -470,21 +470,51 @@ end
 # The Sheaf knows about the Functor, and the functor knows about the Category.
 # equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
 
+
 # initialize a sheaf of sheap n with missing data
 function initialize!(X, n::Int)
+    
+    if n < 0
+        throw(ArgumentError("The parameter 'n' must be a non-negative integer. Received n = $n."))
+    end
+    
     for i in 1:n
-        add!(X,Interval(i),missing)
-        add!(X,Interval(i+1),missing)
-        add!(X,Interval(i,i+1),missing)
-        add!(X,SIE(Interval(i),Interval(i,i+1)),missing)
-        add!(X,SIE(Interval(i+1),Interval(i,i+1)),missing)
+        if i == 1
+            add!(X,Interval(i),missing)
+        elseif i <= n
+            add!(X,Interval(i),missing)
+            add!(X,Interval(i-1,i),missing)
+            add!(X,SIE(Interval(i-1),Interval(i-1,i)),missing)
+            add!(X,SIE(Interval(i),Interval(i-1,i)),missing)
+        end
     end
 end
 export initialize!
-
-             
         
     
 
+# Version for an Int
+function initialize!(X, n::Int)
+    if n < 0
+        throw(ArgumentError("The parameter 'n' must be a non-negative integer. Received n = $n."))
+    end
+    initialize!(X, 1:n)  # Call the iterable version with 1:n as the range
+end
 
+# Version for an iterable
+function initialize!(X, time)
+    prev = nothing  # Variable to keep track of the previous time
     
+    for t in time
+        if prev === nothing  # current t is the first time datum
+            add!(X, Interval(t), missing)
+        else
+            add!(X, Interval(t), missing)
+            add!(X, Interval(prev, t), missing)
+            add!(X, SIE(Interval(prev), Interval(prev, t)), missing)
+            add!(X, SIE(Interval(t), Interval(prev, t)), missing)
+        end
+        prev = t  # Update prev to the current element
+    end
+end
+export initialize!
