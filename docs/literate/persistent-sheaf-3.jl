@@ -8,10 +8,8 @@ using MLStyle
 (i1, i2, i3) = map(x -> Interval(x), 1:3);
 i12 = Interval(1, 2); i23 = Interval(2, 3);
 i13 = Interval(1, 3);
-
 f112 = SIE(i1, i12); f212 = SIE(i2, i12);
 cosp1 = Cospan(f112, f212);
-
 f223 = SIE(i2, i23); f323 = SIE(i3, i23);
 cosp2 = Cospan(f223, f323);
 
@@ -41,25 +39,13 @@ G0 = @acset LGraph begin
     label = [1,2,3,4] 
 end
 G1 = @acset LGraph begin 
-    V = 4; E = 4; L = 4;
-    src = [1,2,3,4]; tgt = [3,4,1,2]; 
+    V = 4; E = 3; L = 4;
+    src = [1,2,3]; tgt = [2,3,4]; 
     label = [1,2,3,4] 
 end
-G2 = @acset LGraph begin 
-    V = 4; E = 4; L = 4;
-    src = [1,1,4,4]; tgt = [2,3,2,3]; 
-    label = [1,2,3,4] 
-end
-G01 = @acset LGraph begin 
-    V = 4; E = 0; L = 4;
-    src = []; tgt = []; 
-    label = [1,2,3,4] 
-end
-G12 = @acset LGraph begin 
-    V = 4; E = 0; L = 4;
-    src = []; tgt = []; 
-    label = [1,2,3,4] 
-end
+G2 = deepcopy(G0) 
+G01 = deepcopy(G1)
+G12 = deepcopy(G1)
 
 # We can see from Figure 1.b that it is a persistent narrative. Let's construct the data by specifying homomorphisms between our duration-1 ("snapshots") and duration-1 data.
 hom01_0 = homomorphisms(G01, G0);
@@ -72,6 +58,7 @@ span1 = Span(hom01_0, hom01_1);
 span2 = Span(hom12_1, hom12_2);
 spans1 = [span1, span2];
 
+# here we add data. we specify the contravariance of the functor (ACSet) by adding there are cospans indexing spans of data
 add_data!(dtg1, cosp1, span1);
 add_data!(dtg1, cosp2, span2);
 

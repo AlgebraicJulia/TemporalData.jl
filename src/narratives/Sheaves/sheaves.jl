@@ -241,7 +241,7 @@ function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi) where {T,Vi,Ei,Vx,Ex}
 end
 
 function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi, x::Union{Vx, Missing}) where {T,Vi,Ei,Vx,Ex}
-    ismissing(x) && return setindex!(X, missing, i)
+    # ismissing(x) && return setindex!(X, missing, i)
     @match get(X, i) begin
         ::Nothing => add_part!(X, :V, vidx=i, vlabel=x)
         ::Missing => setindex!(X, x, i)
@@ -249,7 +249,7 @@ function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Vi, x::Union{Vx, Missing}) where {T,Vi
     end
 end
 
-function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Ei, x::Ex) where {T,Vi,Ei,Vx,Ex}
+function add!(X::Sheaf{T,Vi,Ei,Vx,Ex}, i::Ei, x::Union{Ex, Missing}) where {T,Vi,Ei,Vx,Ex}
     @match get(X,i) begin
         ::Nothing => begin
             a=getid(X, dom(i)); b=getid(X,codom(i)); 
@@ -468,4 +468,30 @@ function add_data!(X::Sheaf, spans::AbstractArray{Multispan{Ob,Hom,K}}) where {O
     end
 end
 # The Sheaf knows about the Functor, and the functor knows about the Category.
-# equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)
+# equalizer(d::ParallelPair{Interval{T}, Interval{T}, SIE{T}}) where {T<:Number} = dom(d)    
+
+# Version for an Int
+function initialize!(X, n::Int)
+    if n < 0
+        throw(ArgumentError("The parameter 'n' must be a non-negative integer. Received n = $n."))
+    end
+    initialize!(X, 1:n)  # Call the iterable version with 1:n as the range
+end
+
+# Version for an iterable
+function initialize!(X, time)
+    prev = nothing  # Variable to keep track of the previous time
+    
+    for t in time
+        if prev === nothing  # current t is the first time datum
+            add!(X, Interval(t), missing)
+        else
+            add!(X, Interval(t), missing)
+            add!(X, Interval(prev, t), missing)
+            add!(X, SIE(Interval(prev), Interval(prev, t)), missing)
+            add!(X, SIE(Interval(t), Interval(prev, t)), missing)
+        end
+        prev = t  # Update prev to the current element
+    end
+end
+export initialize!

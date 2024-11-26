@@ -21,7 +21,7 @@ G12 = @acset Graph begin V = 4; E = 0; src = []; tgt = [] end;
 H01 = @acset Graph begin V = 4; E = 6; src = [1,2,3,4,1,2]; tgt = [2,3,4,1,3,4] end;
 H12 = @acset Graph begin V = 4; E = 6; src = [1,2,3,4,1,2]; tgt = [2,3,4,1,3,4] end;
  
-hom_0g10 = homomorphism(G0, H01);
+hom_0g10 = homomorphism(G0, H01, monic=true);
 hom_0g11 = homomorphism(G1, H01);
 hom_1g12 = homomorphism(G1, H12);
 hom_2g12 = homomorphism(G2, H12);
