@@ -4,6 +4,24 @@ using TemporalData
 
 using Test
 
+@testset "Test initializing the sheaf" begin
+    # Initialize the sheaf
+    X = Sheaf(DiscreteTime(),Graph)
+    initialize!(X, 1:3)
+
+    # Test for intervals
+    for i in 1:3
+        @test ismissing(get(X, Interval(i)))  # Check if the interval was assigned `missing`
+    end
+
+    # Test for SIEs
+    for i in 1:2
+        @test ismissing(get(X, SIE(Interval(i), Interval(i, i + 1))))
+        @test ismissing(get(X, SIE(Interval(i + 1), Interval(i, i + 1))))
+    end
+end
+
+
 Typing = @acset Graph begin
     V=2; E=3
     src=[1,1,1]
@@ -126,4 +144,4 @@ add!(X, cosp2, span2);
 @test all(elabel(X).v[1:4] .== [hom12_1, hom12_2, hom23_2, hom23_3])
 
 @test getid(X, i1) == 2
-@test getid(X, i23)
+@test getid(X, i23) == 4

@@ -11,3 +11,7 @@ using Test
 @testset "Interval" begin
   include("intervals.jl")
 end
+
+@testset "Sheaves" begin
+  include("sheaves.jl")
+end
