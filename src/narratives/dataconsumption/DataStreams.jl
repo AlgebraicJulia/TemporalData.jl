@@ -9,8 +9,9 @@ using MLStyle.Modules.Cond
 
 using ...Sheaves
 
-# TODO time is not always integer
-const Time = Union{Int, Vector{Int}}
+struct Time{T}
+    val::T
+end
 
 """ Arrow type"""
 struct Arrow{T}
@@ -70,11 +71,20 @@ Base.show(io::IO, ts::TimedStatement) = @match ts begin
     _ => nothing
 end
 
+function ingest!(X::Sheaf, stream::ACSetSpecStream)
+    sort!(stream)
+    foreach(stream.body) do timed_stmt
+        execute!(X, timed_stmt.s, timed_stmt.t)
+    end
+end
+export ingest!
+
 function execute! end
 export execute!
 
 # TODO V and E will vary. We need 
-function execute!(X::Sheaf{S,Vi,Ei,Vx,Ex}, stmt::Add, time::Union{Vi,Ei}) where {S,Vi,Ei,Vx,Ex}
+function execute!(X::Sheaf{S,Vi,Ei,Vx,Ex}, 
+        stmt::Add, time::Union{Vi,Ei}) where {S,Vi,Ei,Vx,Ex}
     @match stmt.s.table begin
         :V => add!(X, time, stmt.s.element[1]._1)
         :E => add!(X, time, stmt.s.element[1]._1)
@@ -82,7 +92,7 @@ function execute!(X::Sheaf{S,Vi,Ei,Vx,Ex}, stmt::Add, time::Union{Vi,Ei}) where 
     end
 end
 
-function execute!(X::Sheaf, stmt::Remove, time::Time)
+function execute!(X::Sheaf{S,Vi,Ei,Vx,Ex}, stmt::Remove, time::Union{Vi,Ei}) where {S,Vi,Ei,Vx,Ex}
     @match stmt.s.table begin
         :V => remove!(X, time, stmt.cascading)
         :E => remove!(X, time, stmt.cascading)
@@ -91,7 +101,7 @@ function execute!(X::Sheaf, stmt::Remove, time::Time)
 end
 
 # TODO
-function execute!(X::Sheaf, stmt::Merge, time::Time) 
+function execute!(X::Sheaf{S,Vi,Ei,Vx,Ex}, stmt::Merge, time::Union{Vi,Ei}) where {S,Vi,Ei,Vx,Ex} 
     @match stmt.s.table begin
         _ => error("not implemented")
     end
@@ -103,21 +113,13 @@ function merge_data!(table::Symbol, part1::Int, part2::Int)
     end
 end
 
-function ingest!(X::Sheaf, stream::ACSetSpecStream)
-    sort!(stream)
-    foreach(stream.body) do timed_stmt
-        execute!(X, timed_stmt.s, timed_stmt.t)
-    end
-end
-export ingest!
-
 # ob(X, x) = ob(X)(x)
 # hom(X, e) = hom(X)(Interval(e.src), Interval(e.tgt))
 
 ## SORTING
 
 # biases the top element of a time
-Base.isless(x::Time, y::Time) = max(x...) ≤ max(y...) 
+Base.isless(x::Time, y::Time) = max(x.val...) < max(y.val...) 
 
 Base.isless(x::TimedStatement, y::TimedStatement) = @match (x,y) begin
     (TimedStatement(Add(Statement(:V, _)),  _), TimedStatement(Add(Statement(:E, _)),  _)) => true

@@ -10,7 +10,18 @@ using ..DataConsumption
 # other dependencies
 using Random
 
-import Base: ∩, intersect
+import Base: ∩, intersect, merge
+
+# TODO needs to be dynamized
+function to_identity(g::T) where T<:ACSet
+    ACSetTransformation(g,g,V=1:g.parts.V.val,E=1:g.parts.E.val)
+end
+
+function merge(inclusion::ACSetTransformation, mergemap::ACSetTransformation)
+    d=pushout(mergemap, inclusion)
+    bottomhom=d.cocone.legs[2]
+    Span(to_identity(codom(inclusion)), bottomhom)
+end
 
 second(t::Tuple{T,T}) where T = t[2]
 

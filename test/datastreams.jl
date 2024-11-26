@@ -10,8 +10,8 @@ x = @acset Graph begin
 end;
 f,fs...=homomorphisms(x,x);
 
-execute!(X, Add(Statement(:V, [Value(missing)])), 1)
-execute!(X, Add(Statement(:V, [Value(x)])), 1)
+execute!(X, Add(Statement(:V, [Value(missing)])), Interval(1))
+execute!(X, Add(Statement(:V, [Value(x)])), Interval(1))
 
 add!(X, Interval(1), x)
 add!(X, Interval(1,2), x)
@@ -31,14 +31,16 @@ stream=ACSetSpecStream(:A,
         SIE(Interval(2), Interval(1,2))) 
     ])
 
+using Random
+Random.shuffle!(stream::ACSetSpecStream) = shuffle!(stream.body)
+
+
 shuffle!(stream)
 
 ingest!(X, stream)
 
 remove!(X, Interval(1))
 
-using Random
-Random.shuffle!(stream::ACSetSpecStream) = shuffle!(stream.body)
 
 shuffle!(stream)
 
