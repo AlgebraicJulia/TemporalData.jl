@@ -1,8 +1,8 @@
 name = "TemporalData"
 uuid = "84fe73f6-cdc2-4065-8a36-f75f2c32d391"
 license = "MIT"
-authors = ["AlgebraicJulia Developer <email@algebraicjulia.org>"]
 version = "0.0.1"
+authors = ["AlgebraicJulia Developer <email@algebraicjulia.org>"]
 
 [deps]
 ACSets = "227ef7b5-1206-438b-ac65-934d6da304b8"
@@ -24,4 +24,5 @@ Transducers = "28d57a85-8fef-5791-bfe6-a80928e7c999"
 
 [compat]
 ACSets = "0.2.21"
+PrettyTables = "3"
 julia = "1.6"
